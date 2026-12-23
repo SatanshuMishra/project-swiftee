@@ -1,6 +1,6 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T01:50:15.079Z
+Updated: 2026-12-23T01:57:15.292Z
 Next ids: c7 D3 R3 S1
 
 ## Goal
@@ -22,7 +22,7 @@ The brief is handed off at docs/specs/fix-five-e2e-bugs.md with five Steps in on
 
 ## Next step
 
-The drive entered awaiting-feature-merge; the drive watches the pull requests' CI and asks the owner to merge once every check passed; it resumes on pipeline drive event --name feature-merged.
+The drive entered feature-ci-fix and runs it next.
 
 ## Decisions in force
 
