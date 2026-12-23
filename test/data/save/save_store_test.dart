@@ -326,6 +326,34 @@ void main() {
         expect(await backup.readAsString(), 'hello');
       });
 
+      test(
+        'createBackup in the same second keeps the earlier backup',
+        () async {
+          await fileIn('save.json').writeAsString('first');
+          await storeFor('save.json').createBackup();
+          await fileIn('save.json').writeAsString('second');
+
+          final backup = await storeFor('save.json').createBackup();
+
+          expect(await backupTimestamps(), [1700000001, 1700000000]);
+          expect(await fileIn(fixedBackupName).readAsString(), 'first');
+          expect(await backup.readAsString(), 'second');
+        },
+      );
+
+      test(
+        'createBackup after a backup from a later clock stays newest',
+        () async {
+          await fileIn('save.json').writeAsString('current');
+          await fileIn('save.backup.1800000000.json').writeAsString('later');
+
+          final backup = await storeFor('save.json').createBackup();
+
+          expect(await backupTimestamps(), [1800000001, 1800000000]);
+          expect(await backup.readAsString(), 'current');
+        },
+      );
+
       test('createBackup errors when the save is missing', () async {
         await expectLater(
           storeFor('nonexistent.json').createBackup(),

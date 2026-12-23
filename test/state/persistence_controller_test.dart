@@ -382,6 +382,37 @@ void main() {
       );
     });
 
+    test('two resets in the same second keep the backup of the progress before them', () async {
+      final realSaver = ProviderContainer.test(
+        overrides: [
+          clockProvider.overrideWithValue(() => _now),
+          saveStoreProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(realSaver.dispose);
+      writeSave(_currentSave(totalCorrect: 42));
+      final controller = realSaver.read(persistenceControllerProvider.notifier);
+      await controller.load();
+
+      await controller.resetProgress();
+      await controller.resetProgress();
+
+      final backups = await controller.listBackups();
+      final backedUpTotals = [
+        for (final backup in backups)
+          ((jsonDecode(File(backup.path).readAsStringSync())
+                  as Map<String, Object?>)['stats']
+              as Map<String, Object?>)['totalCorrect'],
+      ];
+      expect(backedUpTotals, [0, 42]);
+
+      await controller.restoreBackup(backups.last.timestamp);
+      expect(
+        realSaver.read(gameControllerProvider).progress.stats.totalCorrect,
+        42,
+      );
+    });
+
     test('restoring a missing backup fails and keeps progress', () async {
       writeSave(_currentSave(totalCorrect: 9));
       await persistence().load();

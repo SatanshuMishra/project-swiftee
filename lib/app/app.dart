@@ -186,7 +186,12 @@ class _SwiftieQuizAppState extends ConsumerState<SwiftieQuizApp> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const AppTitleBar(),
-              Expanded(child: navigator ?? const SizedBox.shrink()),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: navigator ?? const SizedBox.shrink(),
+                ),
+              ),
             ],
           ),
         ),

@@ -132,6 +132,11 @@ jobs:
             echo "::notice::lib/main.dart is not on this branch yet, so the Windows build is skipped"
           fi
 
+      - name: Install unzip for the Flutter setup
+        if: steps.app.outputs.present == 'true'
+        shell: bash
+        run: command -v unzip || choco install unzip --version=6.0.0.20250209 -y --no-progress
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         if: steps.app.outputs.present == 'true'
         with:

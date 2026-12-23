@@ -185,6 +185,42 @@ void main() {
       }
     });
 
+    test('every Windows Flutter setup has unzip installed before it runs', () {
+      for (final workflow in [ci, release]) {
+        final windowsJobs = [
+          for (final entry in jobsOf(workflow).values)
+            if ((entry as YamlMap)['runs-on'] == 'windows-2025') entry,
+        ];
+        expect(windowsJobs, isNotEmpty);
+        for (final windows in windowsJobs) {
+          final setup = indexOfStep(
+            windows,
+            (s) => usesAction(s, flutterAction),
+          );
+          final provideUnzip = indexOfStep(
+            windows,
+            (s) =>
+                runsCommand(s, 'choco install unzip --version=6.0.0.20250209'),
+          );
+          expect(setup, isNonNegative);
+          expect(
+            provideUnzip,
+            isNonNegative,
+            reason: windows['name'] as String,
+          );
+          expect(
+            provideUnzip,
+            lessThan(setup),
+            reason: windows['name'] as String,
+          );
+          expect(
+            stepsOf(windows)[provideUnzip]['if'],
+            stepsOf(windows)[setup]['if'],
+          );
+        }
+      }
+    });
+
     test('every checkout leaves no credentials behind', () {
       for (final workflow in [ci, release]) {
         for (final entry in jobsOf(workflow).values) {

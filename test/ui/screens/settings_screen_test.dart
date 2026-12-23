@@ -43,6 +43,10 @@ class FakePersistence extends PersistenceController {
       throw error;
     }
   }
+
+  @override
+  Future<void> resetProgress() async =>
+      ref.read(gameControllerProvider.notifier).resetProgress();
 }
 
 class FakeUpdater extends UpdaterController {

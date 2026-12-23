@@ -95,6 +95,41 @@ class PersistenceController extends Notifier<PersistenceStatus> {
     }
   }
 
+  Future<void> resetProgress() async {
+    final store = ref.read(saveStoreProvider);
+    _cancelPendingSave();
+    await _inFlightSave;
+    try {
+      switch (state) {
+        case PersistenceStatus.loaded:
+          await _writeNow(ref.read(gameControllerProvider).progress);
+        case PersistenceStatus.idle ||
+            PersistenceStatus.loading ||
+            PersistenceStatus.failed:
+          break;
+      }
+      await store.createBackup();
+    } on Object {
+      if (ref.mounted) {
+        _scheduleSave(ref.read(gameControllerProvider).progress);
+      }
+      rethrow;
+    }
+    if (!ref.mounted) {
+      return;
+    }
+    ref.read(gameControllerProvider.notifier).resetProgress();
+  }
+
+  Future<void> _writeNow(GameProgress progress) async {
+    final json = jsonEncode(progress.toJson());
+    if (json == _lastSavedJson) {
+      return;
+    }
+    await ref.read(progressSaverProvider)(progress);
+    _lastSavedJson = json;
+  }
+
   Future<void> _load() async {
     state = PersistenceStatus.loading;
     final LoadResult result;
@@ -153,13 +188,16 @@ class PersistenceController extends Notifier<PersistenceStatus> {
       return Future<void>.value();
     }
     _lastSavedJson = json;
-    return _inFlightSave = _write(progress);
+    return _inFlightSave = _write(progress, json);
   }
 
-  Future<void> _write(GameProgress progress) async {
+  Future<void> _write(GameProgress progress, String json) async {
     try {
       await ref.read(progressSaverProvider)(progress);
     } on Object catch (error, stackTrace) {
+      if (_lastSavedJson == json) {
+        _lastSavedJson = '';
+      }
       developer.log(
         'Failed to save progress',
         name: 'swiftie_quiz.persistence',
