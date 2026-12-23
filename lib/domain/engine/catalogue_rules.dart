@@ -3,6 +3,7 @@ import 'package:swiftie_quiz/domain/engine/answer_matcher.dart';
 import 'package:swiftie_quiz/domain/models/catalogue.dart';
 import 'package:swiftie_quiz/domain/models/era.dart';
 import 'package:swiftie_quiz/domain/models/track.dart';
+import 'package:swiftie_quiz/domain/util/song_title.dart';
 
 const int taylorArtistId = 12246;
 const String _taylorName = 'Taylor Swift';
@@ -129,6 +130,13 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
           _eraBySongs(titlesOf(release), songEras) ?? singlesEra.key;
     }
   }
+  bool isAlbumOfItsEra(RawRelease release) {
+    final era = releaseEras[release.id];
+    return release.kind == ReleaseKind.album &&
+        (derivedByName[eraNameFromTitle(release.title)] == era ||
+            (byTitle[release.id] == era && !hasLiveTitle(release.title)));
+  }
+
   final homes =
       <String, ({RawRelease release, RawTrack track, int position})>{};
   for (final release in ordered.sortedBy<String>(
@@ -161,7 +169,7 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
             preview: '',
             artist: const Artist(id: taylorArtistId, name: _taylorName),
             album: home.release.album,
-            trackPosition: home.position,
+            trackPosition: isAlbumOfItsEra(home.release) ? home.position : null,
             eraKey: releaseEras[home.release.id],
           ),
         ),

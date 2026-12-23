@@ -57,6 +57,8 @@ final RegExp _liveLabel = RegExp(
   r'\blive\b|long pond|eras tour',
   caseSensitive: false,
 );
+bool hasLiveTitle(String title) => _liveLabel.hasMatch(title);
+
 final RegExp _alternateLabel = RegExp(
   r'\b(acoustic|piano|demo|stripped|rehearsal|remix|mix|short film|'
   r'video edition|sped up|slowed|a ?c+ap+el+a|unplugged|alternate)\b|'
