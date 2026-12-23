@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T08:03:10.228Z
+Updated: 2026-12-23T08:46:07.015Z
 Next ids: c6 D2 R3 S2
 
 ## Goal
@@ -21,7 +21,7 @@ The user accepted all nine interview recommendations; they are in the decisions 
 
 ## Next step
 
-Wait for the pipeline drive of slug seasonal-snow to rest, then act on the next sentence its wait prints.
+The drive entered lead and runs it next.
 
 ## Decisions in force
 
