@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:45:10.863Z
-Next ids: c6 D1 R1 S2
+Updated: 2026-12-23T07:45:18.883Z
+Next ids: c6 D2 R1 S2
 
 ## Goal
 
@@ -24,6 +24,8 @@ The user accepted all nine interview recommendations; they are in the decisions 
 Fix what the spec reviewer reports, promote the glossary and decision record, verify the guard, then set up and start the pipeline drive.
 
 ## Decisions in force
+
+- D1 hand-off: build the approved seasonal effects plan as one feature pull request: Hand the approved plan to the pipeline as one feature pull request. The run asks nothing more; processor use on a Mac and everything on Windows stay marked unproven, and only the user merges.
 
 ## Open risks
 
