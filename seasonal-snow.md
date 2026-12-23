@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:20:16.568Z
-Next ids: c6 D1 R1 S1
+Updated: 2026-12-23T07:20:47.510Z
+Next ids: c6 D1 R1 S2
 
 ## Goal
 
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-Not started.
+Interview: nine questions are with the user and unanswered. The user has added binding snow-quality rules, already in the decisions file. Nothing is built.
 
 ## Next step
 
-Record the user's answers to the combined intent and frontier round (nine questions sent 2026-12-23) in docs/specs/seasonal-snow.decisions.md, then prove window-move events during a real drag in a VMLab macOS and Windows machine (use onWindowMoved on macOS and onWindowMove on Windows), design the Steps and hold the read-back.
+Record the user's answers to the nine-question round in docs/specs/seasonal-snow.decisions.md, then prove window-move events during a real drag in a VMLab macOS and Windows machine (onWindowMoved on macOS, onWindowMove on Windows), design the Steps and hold the read-back.
 
 ## Decisions in force
 
@@ -29,9 +29,12 @@ Record the user's answers to the combined intent and frontier round (nine questi
 
 ## Settled, do not reopen
 
+- S1 Drawing all settled snow on one layer above the app, from positions measured once, failed in the prototype: snow showed over the album cover and floated where the record was not. Settled snow must be drawn as part of the thing it lies on.
+
 ## Where the details live
 
 - Prototype page: https://claude.ai/artifact/VE1ZM5v33468YZ64m2bt1n
 - Prototype sources: /private/tmp/claude-501/s/917142365395/scratchpad/winter (temporary, the page keeps a copy)
 - Flutter cost test and results: ~/Documents/DevLabs/.winter-lab-keep
+- Decisions and binding rules: docs/specs/seasonal-snow.decisions.md
 - User's mix: steady snow, settles, snow-Misu and snowman, Misu throws back; no lights, no frost
