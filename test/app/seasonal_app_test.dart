@@ -40,6 +40,31 @@ final GameProgress _saved = defaultProgress.copyWith(
   settings: defaultProgress.settings.copyWith(misuVisits: MisuVisits.off),
 );
 
+final class _SnowTimers {
+  final List<({Timer timer, String origin})> _made = [];
+
+  Iterable<Timer> get running => _made
+      .where((made) => made.timer.isActive && made.origin.contains(_snowCode))
+      .map((made) => made.timer);
+
+  Future<void> watch(Future<void> Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (self, parent, zone, duration, callback) =>
+          _keep(parent.createTimer(zone, duration, callback)),
+      createPeriodicTimer: (self, parent, zone, period, callback) =>
+          _keep(parent.createPeriodicTimer(zone, period, callback)),
+    ),
+  );
+
+  Timer _keep(Timer timer) {
+    _made.add((timer: timer, origin: StackTrace.current.toString()));
+    return timer;
+  }
+}
+
+const _snowCode = 'package:swiftie_quiz/ui/seasonal/';
+
 final class _LoadedSave extends PersistenceController {
   @override
   PersistenceStatus build() => PersistenceStatus.idle;
@@ -213,24 +238,29 @@ void main() {
   testWidgets('turning seasonal effects off in Settings clears the snow', (
     tester,
   ) async {
-    final app = _App(tester, now: _inWinter);
-    await app.launch();
-    await app.show(GamePhase.settings);
-    final scene = app.sceneOver(SettingsScreen)!;
-    await _snowFor(tester, scene, const Duration(seconds: 1));
-    final steps = scene.steps;
+    final timers = _SnowTimers();
+    await timers.watch(() async {
+      final app = _App(tester, now: _inWinter);
+      await app.launch();
+      await app.show(GamePhase.settings);
+      final scene = app.sceneOver(SettingsScreen)!;
+      await _snowFor(tester, scene, const Duration(seconds: 1));
+      final steps = scene.steps;
+      expect(timers.running, isNotEmpty);
 
-    await tester.ensureVisible(find.text(SettingsScreen.seasonalTitle));
-    await tester.pump();
-    await tester.tap(find.text(SettingsScreen.seasonalTitle));
-    await tester.pump();
-    await tester.pump();
+      await tester.ensureVisible(find.text(SettingsScreen.seasonalTitle));
+      await tester.pump();
+      await tester.tap(find.text(SettingsScreen.seasonalTitle));
+      await tester.pump();
+      await tester.pump();
 
-    expect(app.sceneOver(SettingsScreen), isNull);
-    await app.show(GamePhase.menu);
-    expect(app.sceneOver(MainMenu), isNull);
-    expect(find.byType(SnowLedge), findsWidgets);
-    await tester.pump(const Duration(seconds: 5));
-    expect(scene.steps, steps);
+      expect(app.sceneOver(SettingsScreen), isNull);
+      await app.show(GamePhase.menu);
+      expect(app.sceneOver(MainMenu), isNull);
+      expect(find.byType(SnowLedge), findsWidgets);
+      await tester.pump(const Duration(seconds: 5));
+      expect(scene.steps, steps);
+      expect(timers.running, isEmpty);
+    });
   });
 }

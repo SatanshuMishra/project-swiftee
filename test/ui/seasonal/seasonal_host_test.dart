@@ -31,8 +31,32 @@ const _screen = Key('screen');
 const _backdrop = Color(0xFF4A4A4A);
 const _winter = Season(event: SeasonalEvent.winter, strength: 1);
 const _tick = Duration(milliseconds: 33);
+const _snowCode = 'package:swiftie_quiz/ui/seasonal/';
 
 typedef _Picture = ({Uint8List pixels, int width});
+
+final class _SnowTimers {
+  final List<({Timer timer, String origin})> _made = [];
+
+  Iterable<Timer> get running => _made
+      .where((made) => made.timer.isActive && made.origin.contains(_snowCode))
+      .map((made) => made.timer);
+
+  Future<void> watch(Future<void> Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (self, parent, zone, duration, callback) =>
+          _keep(parent.createTimer(zone, duration, callback)),
+      createPeriodicTimer: (self, parent, zone, period, callback) =>
+          _keep(parent.createPeriodicTimer(zone, period, callback)),
+    ),
+  );
+
+  Timer _keep(Timer timer) {
+    _made.add((timer: timer, origin: StackTrace.current.toString()));
+    return timer;
+  }
+}
 
 final class _Weather extends SeasonController {
   _Weather(this._start);
@@ -1138,40 +1162,46 @@ void main() {
   });
 
   testWidgets('the season ends without disturbing the screen', (tester) async {
-    _sizeWindow(tester, const Size(1024, 800));
-    final container = _container();
-    addTearDown(container.dispose);
-    Future<void> addThree() async {
-      for (var i = 0; i < 3; i++) {
-        await tester.tap(find.byType(ElevatedButton));
-        await tester.pump();
+    final timers = _SnowTimers();
+    await timers.watch(() async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container();
+      addTearDown(container.dispose);
+      Future<void> addThree() async {
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.byType(ElevatedButton));
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 1));
       }
+
+      await tester.pumpWidget(_app(container, const _Counter(), host: false));
+      await addThree();
+      final plain = await _picture(tester);
+
+      await tester.pumpWidget(_app(container, const _Counter()));
+      await addThree();
+      expect(find.text('3'), findsOneWidget);
+      expect(_sceneOf(tester), isNotNull);
+
+      expect(timers.running, isNotEmpty);
+
+      _setSeason(container, null);
+      await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-    }
+      expect(find.text('3'), findsOneWidget);
+      expect(_sceneOf(tester), isNull);
+      expect((await _picture(tester)).pixels, plain.pixels);
+      await tester.pump(const Duration(seconds: 10));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(timers.running, isEmpty);
 
-    await tester.pumpWidget(_app(container, const _Counter(), host: false));
-    await addThree();
-    final plain = await _picture(tester);
-
-    await tester.pumpWidget(_app(container, const _Counter()));
-    await addThree();
-    expect(find.text('3'), findsOneWidget);
-    expect(_sceneOf(tester), isNotNull);
-
-    _setSeason(container, null);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('3'), findsOneWidget);
-    expect(_sceneOf(tester), isNull);
-    expect((await _picture(tester)).pixels, plain.pixels);
-    await tester.pump(const Duration(seconds: 10));
-    expect(tester.binding.hasScheduledFrame, isFalse);
-
-    _setSeason(container, _winter);
-    await tester.pump();
-    await _snowFor(tester, const Duration(seconds: 1));
-    expect(find.text('3'), findsOneWidget);
-    expect(_sceneOf(tester), isNotNull);
+      _setSeason(container, _winter);
+      await tester.pump();
+      await _snowFor(tester, const Duration(seconds: 1));
+      expect(find.text('3'), findsOneWidget);
+      expect(_sceneOf(tester), isNotNull);
+    });
   });
 
   testWidgets(
