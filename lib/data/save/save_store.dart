@@ -62,10 +62,20 @@ final class SaveStore {
     if (!await saveFile.exists()) {
       throw const SaveFileError('save file does not exist');
     }
-    final backup = await saveFile.copy(_backupFile(_unixSeconds()).path);
+    final backup = await saveFile.copy(
+      _backupFile(await _unusedBackupTimestamp()).path,
+    );
     await pruneBackups();
     return backup;
   });
+
+  Future<int> _unusedBackupTimestamp() async {
+    final now = _unixSeconds();
+    return switch (await listBackups()) {
+      [final newest, ...] when newest.timestamp >= now => newest.timestamp + 1,
+      _ => now,
+    };
+  }
 
   Future<List<BackupEntry>> listBackups() => _guard(() async {
     if (!await _folder.exists()) {
