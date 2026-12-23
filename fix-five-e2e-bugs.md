@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T00:13:12.099Z
-Next ids: c7 D2 R1 S1
+Updated: 2026-12-23T00:13:15.268Z
+Next ids: c7 D2 R3 S1
 
 ## Goal
 
@@ -18,17 +18,20 @@ Fix the five defects the v0.5.5 end-to-end test found on macOS and Windows: rese
 
 ## Where things stand
 
-Not started.
+The brief is handed off at docs/specs/fix-five-e2e-bugs.md with five Steps in one MSP, e2e-fixes. Nine draft tests fail on 4b42b4c for the reported reasons. FEATURE branch fix/fix-five-e2e-bugs is pushed and the run home is ~/.mitosis/project-swiftee/fix-five-e2e-bugs.
 
 ## Next step
 
-Run interphase:bug in the standard lane on the five defects, then pipeline setup and pipeline drive start.
+Let pipeline drive carry the run; when its wait returns, act on its next sentence, then check the fixes in the running app on macOS and Windows.
 
 ## Decisions in force
 
 - D1 hand-off: build the five fixes from the brief in the standard lane: Build all five from the brief, unattended, on the user's request "Fix all five". The user alone merges the pull requests.
 
 ## Open risks
+
+- R1 Only the running app shows whether VoiceOver, Narrator and the real Windows buttons work; the tests stop at the semantics tree. Bears on c2.
+- R2 36 more captions change than the 33 reported, among them 33 live songs that lose a number counted on their live album; tell the user. Bears on c4.
 
 ## Settled, do not reopen
 
