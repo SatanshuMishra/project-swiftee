@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T04:37:30.302Z
-Next ids: c7 D7 R3 S1
+Updated: 2026-12-23T04:37:31.357Z
+Next ids: c7 D8 R3 S1
 
 ## Goal
 
@@ -32,6 +32,7 @@ The drive entered review and runs it next.
 - D4 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 - D5 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 - D6 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
+- D7 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
