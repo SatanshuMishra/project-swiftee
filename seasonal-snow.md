@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T13:31:08.198Z
-Next ids: c6 D4 R3 S2
+Updated: 2026-12-23T13:31:08.511Z
+Next ids: c6 D5 R3 S2
 
 ## Goal
 
@@ -28,6 +28,7 @@ The drive entered review and runs it next.
 - D1 hand-off: build the approved seasonal effects plan as one feature pull request: Hand the approved plan to the pipeline as one feature pull request. The run asks nothing more; processor use on a Mac and everything on Windows stay marked unproven, and only the user merges.
 - D2 lead: build fail: retry: The API's output filter killed lane 11 twice while it wrote real lyrics into the edge-snow test; the Worker rules now require placeholder text, so a resumed build re-runs only lane 11.
 - D3 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
+- D4 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
