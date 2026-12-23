@@ -130,22 +130,26 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
           _eraBySongs(titlesOf(release), songEras) ?? singlesEra.key;
     }
   }
-  final foundingEditions = {
+  final foundingRecordings = {
     for (final era in derivedEras)
-      era.key: _editionsOf(
-        ordered.firstWhere((r) => r.id == era.deezerAlbumId).title,
+      era.key: _recordingsOf(
+        ordered.firstWhere((r) => r.id == era.deezerAlbumId),
       ),
   };
+  bool reissuesFoundingRecordings(RawRelease release, String era) {
+    final founding = foundingRecordings[era]!;
+    final shared = _recordingsOf(release).intersection(founding).length;
+    return shared * 2 > founding.length;
+  }
+
   bool isAlbumOfItsEra(RawRelease release) {
     final era = releaseEras[release.id];
     if (release.kind != ReleaseKind.album) {
       return false;
     }
     if (derivedByName[eraNameFromTitle(release.title)] == era) {
-      final founding = foundingEditions[era]!;
-      return _editionsOf(release.title).every(
-        (edition) => !hasLiveTitle(edition) || founding.contains(edition),
-      );
+      return !hasLiveTitle(_editionWordsOf(release.title)) ||
+          reissuesFoundingRecordings(release, era!);
     }
     return byTitle[release.id] == era && !hasLiveTitle(release.title);
   }
@@ -160,7 +164,7 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
         continue;
       }
       homes.putIfAbsent(
-        track.isrc.isEmpty ? 'deezer:${track.id}' : track.isrc,
+        _recordingKey(track),
         () => (release: release, track: track, position: index + 1),
       );
     }
@@ -192,15 +196,17 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
 
 final RegExp _editionSuffix = RegExp(r'\s*(\([^)]*\)|\[[^\]]*\]|:.*|\s-\s.*)$');
 
-final RegExp _editionBreak = RegExp(r'[()\[\]:]|\s-\s');
+String _recordingKey(RawTrack track) =>
+    track.isrc.isEmpty ? 'deezer:${track.id}' : track.isrc;
 
-Set<String> _editionsOf(String releaseTitle) {
+Set<String> _recordingsOf(RawRelease release) => {
+  for (final track in release.tracks.where(isPlayableRecording))
+    _recordingKey(track),
+};
+
+String _editionWordsOf(String releaseTitle) {
   final name = releaseTitle.trim();
-  return {
-    for (final edition
-        in name.substring(eraNameFromTitle(name).length).split(_editionBreak))
-      if (edition.trim().isNotEmpty) edition.trim().toLowerCase(),
-  };
+  return name.substring(eraNameFromTitle(name).length);
 }
 
 String eraNameFromTitle(String releaseTitle) {

@@ -228,6 +228,57 @@ void main() {
     },
   );
 
+  test('a live-founded era numbers only releases of its own recordings', () {
+    final catalogue = buildCatalogue([
+      rawRelease(18, 'Stadium Lights (Live)', '2030-02-01', [
+        rawTrack(1801, 'Flare'),
+        rawTrack(1802, 'Chorus Line'),
+        rawTrack(1803, 'Lantern Row'),
+        rawTrack(1804, 'Harbour Lights'),
+        rawTrack(1805, 'Daybreak'),
+      ]),
+      rawRelease(19, 'Stadium Lights (Live) (Deluxe)', '2030-03-01', [
+        rawTrack(1901, 'Flare', isrc: 'ISRC1801'),
+        rawTrack(1902, 'Chorus Line', isrc: 'ISRC1802'),
+        rawTrack(1903, 'Lantern Row', isrc: 'ISRC1803'),
+        rawTrack(1904, 'Harbour Lights', isrc: 'ISRC1804'),
+        rawTrack(1905, 'Daybreak', isrc: 'ISRC1805'),
+        rawTrack(1906, 'Afterlight'),
+      ]),
+      rawRelease(20, 'Stadium Lights - Live (Paris)', '2030-05-03', [
+        rawTrack(2001, 'Daybreak (Live From Paris)'),
+        rawTrack(2002, 'Flare (Live From Paris)'),
+      ]),
+      rawRelease(21, 'Stadium Lights (Live: In Lisbon)', '2030-06-07', [
+        rawTrack(2101, 'Chorus Line (Live In Lisbon)'),
+      ]),
+      rawRelease(22, 'Stadium Lights (Oslo) [Live]', '2030-07-05', [
+        rawTrack(2201, 'Harbour Lights (Live In Oslo)'),
+      ]),
+      rawRelease(23, 'Stadium Lights (Live) - Rome', '2030-08-02', [
+        rawTrack(2301, 'Flare (Live In Rome)'),
+        rawTrack(2302, 'Chorus Line (Live In Rome)'),
+        rawTrack(2303, 'Lantern Row (Live In Rome)'),
+        rawTrack(2304, 'Harbour Lights (Live In Rome)'),
+        rawTrack(2305, 'Daybreak (Live In Rome)'),
+      ]),
+    ]);
+
+    String captionOf(String title) => trackCaption(
+      catalogue,
+      catalogue.allTracks.singleWhere((Track track) => track.title == title),
+    );
+
+    expect(captionOf('Chorus Line'), 'Stadium Lights · track 2');
+    expect(captionOf('Afterlight'), 'Stadium Lights · track 6');
+    expect(captionOf('Daybreak (Live From Paris)'), 'Stadium Lights');
+    expect(captionOf('Flare (Live From Paris)'), 'Stadium Lights');
+    expect(captionOf('Chorus Line (Live In Lisbon)'), 'Stadium Lights');
+    expect(captionOf('Harbour Lights (Live In Oslo)'), 'Stadium Lights');
+    expect(captionOf('Flare (Live In Rome)'), 'Stadium Lights');
+    expect(captionOf('Daybreak (Live In Rome)'), 'Stadium Lights');
+  });
+
   test('a live edition of an era named with a live word has no number', () {
     final catalogue = buildCatalogue([
       rawRelease(9, 'Live Wire', '2028-06-02', [
