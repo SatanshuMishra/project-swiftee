@@ -123,4 +123,68 @@ void main() {
     expect(captionOf('Peel (Live From Wembley)'), 'Orange');
     expect(captionOf('Floodlight Reprise'), 'Stadium Nights Live · track 6');
   });
+
+  test('a live album that starts its own era numbers it and its editions', () {
+    final catalogue = buildCatalogue([
+      rawRelease(7, 'Midnight Sun (Live At The Bowl)', '2028-02-04', [
+        rawTrack(701, 'Ember'),
+        rawTrack(702, 'Tide'),
+        rawTrack(703, 'Lantern'),
+        rawTrack(704, 'Harbour'),
+        rawTrack(705, 'Dawn'),
+      ]),
+      rawRelease(8, 'Midnight Sun (Live At The Bowl) (Deluxe)', '2028-04-07', [
+        rawTrack(801, 'Ember', isrc: 'ISRC701'),
+        rawTrack(802, 'Tide', isrc: 'ISRC702'),
+        rawTrack(803, 'Lantern', isrc: 'ISRC703'),
+        rawTrack(804, 'Harbour', isrc: 'ISRC704'),
+        rawTrack(805, 'Dawn', isrc: 'ISRC705'),
+        rawTrack(806, 'Afterglow'),
+      ]),
+    ]);
+
+    String captionOf(String title) => trackCaption(
+      catalogue,
+      catalogue.allTracks.singleWhere((Track track) => track.title == title),
+    );
+
+    expect(captionOf('Tide'), 'Midnight Sun · track 2');
+    expect(captionOf('Afterglow'), 'Midnight Sun · track 6');
+  });
+
+  test('a live edition of an era named with a live word has no number', () {
+    final catalogue = buildCatalogue([
+      rawRelease(9, 'Live Wire', '2028-06-02', [
+        rawTrack(901, 'Spark'),
+        rawTrack(902, 'Coil'),
+        rawTrack(903, 'Fuse'),
+        rawTrack(904, 'Volt'),
+        rawTrack(905, 'Arc'),
+      ]),
+      rawRelease(10, 'Live Wire (Live From Wembley)', '2028-08-04', [
+        rawTrack(1001, 'Arc (Live From Wembley)'),
+        rawTrack(1002, 'Spark (Live From Wembley)'),
+        rawTrack(1003, 'Volt (Live From Wembley)'),
+      ]),
+      rawRelease(11, 'Live Wire (Deluxe)', '2028-10-06', [
+        rawTrack(1101, 'Spark', isrc: 'ISRC901'),
+        rawTrack(1102, 'Coil', isrc: 'ISRC902'),
+        rawTrack(1103, 'Fuse', isrc: 'ISRC903'),
+        rawTrack(1104, 'Volt', isrc: 'ISRC904'),
+        rawTrack(1105, 'Arc', isrc: 'ISRC905'),
+        rawTrack(1106, 'Filament'),
+      ]),
+    ]);
+
+    String captionOf(String title) => trackCaption(
+      catalogue,
+      catalogue.allTracks.singleWhere((Track track) => track.title == title),
+    );
+
+    expect(captionOf('Arc'), 'Live Wire · track 5');
+    expect(captionOf('Filament'), 'Live Wire · track 6');
+    expect(captionOf('Arc (Live From Wembley)'), 'Live Wire');
+    expect(captionOf('Spark (Live From Wembley)'), 'Live Wire');
+    expect(captionOf('Volt (Live From Wembley)'), 'Live Wire');
+  });
 }
