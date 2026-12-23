@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:45:18.883Z
+Updated: 2026-12-23T07:45:51.574Z
 Next ids: c6 D2 R1 S2
 
 ## Goal
@@ -21,7 +21,7 @@ The user accepted all nine interview recommendations; they are in the decisions 
 
 ## Next step
 
-Fix what the spec reviewer reports, promote the glossary and decision record, verify the guard, then set up and start the pipeline drive.
+Fix what the spec reviewer reports in the record's build scripts, rerun interphase's checks, verify the guard, set the record to handed-off, then run pipeline setup with the facts file and start the drive.
 
 ## Decisions in force
 
@@ -41,4 +41,7 @@ Fix what the spec reviewer reports, promote the glossary and decision record, ve
 - Decisions and binding rules: docs/specs/seasonal-snow.decisions.md
 - Spec, record and items: docs/specs/seasonal-snow.md, .record.json, .items.json
 - Pictures of the approved look: docs/specs/seasonal-snow.boards/
+- Scripts that write the record, tasks and spec: /private/tmp/claude-501/s/917142365395/scratchpad/record (build.py, tasks.py, unaffected.py, spec.py)
+- Run home with the facts file: ~/.mitosis/project-swiftee/seasonal-snow
+- Glossary of the app's terms: GLOSSARY.md
 - User's mix: steady snow, settles, snow-Misu and snowman, Misu throws back; no lights, no frost
