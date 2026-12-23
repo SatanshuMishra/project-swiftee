@@ -215,7 +215,18 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _bounds = null;
     _gripping = false;
     _pointer = null;
+    _pointerTime = null;
     _cursor = MouseCursor.defer;
+    _size = Size.zero;
+    _still = false;
+    _stillPainted = false;
+    _playingFor = 0;
+    _movedFor = 0;
+    _wordsClock = 0;
+    _direction = 0;
+    _run = 0;
+    _turns = const [];
+    _quietUntil = Duration.zero;
     WidgetsBinding.instance.addPostFrameCallback((_) => scene.dispose());
   }
 

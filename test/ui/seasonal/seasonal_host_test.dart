@@ -1173,6 +1173,48 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(_sceneOf(tester), isNotNull);
   });
+
+  testWidgets(
+    'snow turned off and on again falls over the whole window at once',
+    (tester) async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container, const SizedBox.expand()));
+      await _snowFor(tester, const Duration(seconds: 1));
+      final first = _sceneOf(tester)!;
+      expect(first.size, const Size(1024, 800));
+
+      _setSeason(container, null);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(_sceneOf(tester), isNull);
+
+      _setSeason(container, _winter);
+      await tester.pump();
+      final second = _sceneOf(tester)!;
+      expect(identical(second, first), isFalse);
+      expect(second.size, const Size(1024, 800));
+      expect(second.ground.width, 1024);
+      expect(second.flakes.falling, second.flakes.wanted);
+      expect(second.flakes.wanted, greaterThan(0));
+      final spread = [
+        for (final spot in second.flakes.fallingSpots)
+          if (spot.y >= 0 && spot.y <= 800) spot,
+      ];
+      expect(spread.length, greaterThan(second.flakes.falling ~/ 2));
+
+      final before = [for (final spot in second.flakes.fallingSpots) spot.y];
+      await _snowFor(tester, const Duration(seconds: 2));
+      final after = [for (final spot in second.flakes.fallingSpots) spot.y];
+      final moved = [
+        for (var i = 0; i < min(before.length, after.length); i++)
+          if (after[i] != before[i]) i,
+      ];
+      expect(moved.length, greaterThan(before.length ~/ 2));
+    },
+  );
+
   testWidgets('a shaken window throws the snow up and it keeps falling', (
     tester,
   ) async {
