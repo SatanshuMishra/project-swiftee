@@ -1350,15 +1350,19 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(_app(container, const _OneLedge()));
     final scene = _sceneOf(tester)!;
-    await tester.pump();
-    bounds.add(_home);
     final unsteady = <int>[];
-    Future<void> tick() async {
-      await tester.pump(_tick);
+    Future<void> step(Duration by) async {
+      await tester.pump(by);
       if (scene.flakes.falling != scene.flakes.wanted) {
-        unsteady.add(scene.steps);
+        unsteady.add(scene.flakes.falling - scene.flakes.wanted);
       }
     }
+
+    Future<void> tick() => step(_tick);
+
+    expect(scene.flakes.falling, scene.flakes.wanted);
+    await step(Duration.zero);
+    bounds.add(_home);
 
     for (var i = 0; i < 60; i++) {
       await tick();
@@ -1371,7 +1375,7 @@ void main() {
       final start = swing == 0 ? 0.0 : -direction * 60;
       for (var part = 1; part <= 4; part++) {
         bounds.add(_home.shift(Offset(start + direction * 30 * part, 0)));
-        await tester.pump(const Duration(milliseconds: 37));
+        await step(const Duration(milliseconds: 37));
       }
     }
     await tick();
