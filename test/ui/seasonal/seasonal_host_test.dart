@@ -916,7 +916,738 @@ Future<void> _drag(
   }
 }
 
+class _WordStage extends StatefulWidget {
+  const _WordStage({required this.show, this.lift = 0});
+
+  final _WordShow show;
+  final double lift;
+
+  @override
+  State<_WordStage> createState() => _WordStageState();
+}
+
+class _WordStageState extends State<_WordStage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.show.spinning.addListener(_spinningChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.show.spinning.removeListener(_spinningChanged);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  void _spinningChanged() {
+    if (widget.show.spinning.value) {
+      unawaited(_spin.repeat());
+    } else {
+      _spin.stop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _CountedWalks(
+    walks: widget.show.walks,
+    child: Stack(
+      children: [
+        ValueListenableBuilder<int>(
+          valueListenable: widget.show.moves,
+          builder: (context, moves, _) => Positioned(
+            left: 380 + moves * 4,
+            bottom: (moves.isOdd ? 8 : 400) + widget.lift,
+            child: const Text(_WordShow.words),
+          ),
+        ),
+        Positioned(
+          left: 20,
+          top: 20,
+          width: 160,
+          height: 200,
+          child: SingleChildScrollView(
+            controller: widget.show.scroll,
+            child: const Padding(
+              padding: EdgeInsets.only(top: 100, bottom: 600),
+              child: Text(_WordShow.scrolled),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 20,
+          top: 20,
+          width: 80,
+          height: 80,
+          child: RotationTransition(
+            turns: _spin,
+            child: const ColoredBox(color: Color(0xFF202020)),
+          ),
+        ),
+        Positioned(
+          right: 20,
+          top: 120,
+          width: 80,
+          height: 6,
+          child: ValueListenableBuilder<double>(
+            valueListenable: widget.show.progress,
+            builder: (context, played, _) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: played,
+              child: const ColoredBox(color: Color(0xFF808080)),
+            ),
+          ),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: widget.show.dialog,
+          builder: (context, open, _) => open
+              ? const SwiftieModal(child: Text('Placeholder question'))
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
+  );
+}
+
+final class _WordShow {
+  _WordShow(this.tester);
+
+  static const words = 'Placeholder words that move';
+  static const scrolled = 'Placeholder words that scroll';
+
+  final WidgetTester tester;
+  final _Walks walks = _Walks();
+  final ValueNotifier<int> moves = ValueNotifier(0);
+  final ValueNotifier<bool> spinning = ValueNotifier(false);
+  final ValueNotifier<bool> dialog = ValueNotifier(false);
+  final ValueNotifier<double> progress = ValueNotifier(0.1);
+  final ScrollController scroll = ScrollController();
+  ProviderContainer? _snow;
+  void Function()? _firstAfterFrame;
+  bool _gone = false;
+
+  ProviderContainer get container => _snow!;
+  SnowScene? get scene => _sceneOf(tester);
+
+  void _afterFrame(Duration _) {
+    if (_gone) {
+      return;
+    }
+    final act = _firstAfterFrame;
+    _firstAfterFrame = null;
+    act?.call();
+    tester.binding.addPostFrameCallback(_afterFrame);
+  }
+
+  Future<void> mount({Season? season = _winter, double lift = 0}) async {
+    if (_snow == null) {
+      _snow = _container(season: season);
+      tester.binding.addPostFrameCallback(_afterFrame);
+    }
+    await tester.pumpWidget(
+      _app(
+        container,
+        AttentionListener(
+          child: _WordStage(show: this, lift: lift),
+        ),
+        figures: SnowFigureSize.large,
+      ),
+    );
+  }
+
+  Future<void> remove() async {
+    _gone = true;
+    calm(on: false);
+    comeBack();
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+    moves.dispose();
+    spinning.dispose();
+    dialog.dispose();
+    progress.dispose();
+    scroll.dispose();
+  }
+
+  void calm({required bool on}) => on
+      ? tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true)
+      : tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+
+  void goBehind() =>
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+
+  void hide() {
+    goBehind();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+  }
+
+  void comeBack() {
+    if (tester.binding.lifecycleState == AppLifecycleState.hidden) {
+      goBehind();
+    }
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
+  void move() => moves.value++;
+
+  void scrollBy(double distance) => scroll.jumpTo(scroll.offset + distance);
+
+  void firstAfterFrame(void Function() act) => _firstAfterFrame = act;
+
+  void redrawBar() => progress.value = progress.value > 0.5 ? 0.1 : 0.9;
+
+  Future<void> frame() => tester.pump();
+
+  Future<void> frames(int milliseconds) =>
+      _framesFor(tester, Duration(milliseconds: milliseconds));
+
+  Future<void> quiet(int milliseconds) =>
+      tester.binding.delayed(Duration(milliseconds: milliseconds));
+
+  Future<void> poll(int milliseconds) async {
+    for (var spent = 0; spent < milliseconds; spent += 50) {
+      redrawBar();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  List<Rect> get _drawn => [
+    tester.getRect(find.text(words)),
+    tester.getRect(find.text(scrolled)),
+  ];
+
+  List<String> faults({
+    required int reads,
+    required int fewest,
+    required int most,
+    required bool knows,
+    required bool clear,
+  }) {
+    final known = scene!.text;
+    return [
+      if (reads < fewest || reads > most)
+        'read the words $reads times, not $fewest to $most',
+      if (known.toSet().containsAll(_drawn) != knows)
+        knows ? 'does not know where the words are' : 'read the words early',
+      if (clear)
+        for (final figure in _standing(scene!))
+          if (_drawn.any(figure.box.overlaps))
+            '${figure.kind} stands on the words',
+    ];
+  }
+}
+
+typedef _WordRow = ({
+  String when,
+  Future<void> Function(_WordShow show) given,
+  Future<void> Function(_WordShow show) then,
+  int fewest,
+  int most,
+  bool knows,
+  bool clear,
+});
+
+_WordRow _row(
+  String when, {
+  required Future<void> Function(_WordShow show) given,
+  required Future<void> Function(_WordShow show) then,
+  required int fewest,
+  required int most,
+  bool knows = true,
+  bool clear = true,
+}) => (
+  when: when,
+  given: given,
+  then: then,
+  fewest: fewest,
+  most: most,
+  knows: knows,
+  clear: clear,
+);
+
+Future<void> _falling(_WordShow show) async {
+  await show.mount();
+  await show.frames(1500);
+}
+
+Future<void> _stillScene(_WordShow show) async {
+  show.calm(on: true);
+  await show.mount();
+  await show.frames(200);
+  await show.quiet(2000);
+}
+
+Future<void> _stillAnimated(_WordShow show) async {
+  await _stillScene(show);
+  show.spinning.value = true;
+  await show.frames(1500);
+}
+
+Future<void> _underDialog(_WordShow show) async {
+  await _falling(show);
+  show.dialog.value = true;
+  await show.frames(1500);
+  await show.quiet(2000);
+}
+
+Future<void> _behind(_WordShow show) async {
+  await _falling(show);
+  show.goBehind();
+  await show.frames(100);
+}
+
+final List<_WordRow> _wordTable = [
+  _row(
+    'snow falls and nothing changes for 3 seconds',
+    given: _falling,
+    then: (show) => show.frames(3000),
+    fewest: 5,
+    most: 7,
+  ),
+  _row(
+    'snow falls and words move in place',
+    given: _falling,
+    then: (show) async {
+      show.move();
+      await show.frames(600);
+    },
+    fewest: 1,
+    most: 2,
+    clear: false,
+  ),
+  _row(
+    'snow falls and another screen takes over',
+    given: _falling,
+    then: (show) => show.mount(lift: 40),
+    fewest: 1,
+    most: 1,
+    clear: false,
+  ),
+  _row(
+    'snow falls and the screen scrolls',
+    given: _falling,
+    then: (show) async {
+      show.scrollBy(30);
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'snow falls and the window is resized',
+    given: _falling,
+    then: (show) async {
+      _sizeWindow(show.tester, const Size(1100, 760));
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+    clear: false,
+  ),
+  _row(
+    'words move just before a dialog stops the snow',
+    given: _falling,
+    then: (show) async {
+      show.move();
+      await show.frame();
+      show.dialog.value = true;
+      await show.frames(80);
+    },
+    fewest: 1,
+    most: 3,
+  ),
+  _row(
+    'a dialog is open and one frame moves the words',
+    given: _underDialog,
+    then: (show) async {
+      show.move();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'words move just before a dialog stops the snow and no frame follows',
+    given: _falling,
+    then: (show) async {
+      show.move();
+      await show.frame();
+      show.dialog.value = true;
+      await show.frame();
+      await show.frame();
+      await show.frame();
+      await show.quiet(3000);
+    },
+    fewest: 1,
+    most: 3,
+  ),
+  _row(
+    'a dialog is open and nothing is drawn for 30 seconds',
+    given: _underDialog,
+    then: (show) => show.quiet(30000),
+    fewest: 0,
+    most: 0,
+  ),
+  _row(
+    'words move just before a dialog closes and snow falls again',
+    given: _underDialog,
+    then: (show) async {
+      show.redrawBar();
+      await show.frame();
+      await show.quiet(100);
+      show.move();
+      await show.frame();
+      show.dialog.value = false;
+      await show.frames(700);
+    },
+    fewest: 2,
+    most: 4,
+    clear: false,
+  ),
+  _row(
+    'words move just before reduced motion stills the snow',
+    given: _falling,
+    then: (show) async {
+      show.move();
+      await show.frame();
+      show.calm(on: true);
+      await show.frame();
+      await show.frame();
+      await show.quiet(6000);
+    },
+    fewest: 1,
+    most: 3,
+  ),
+  _row(
+    'words move just before a slow computer stills the snow',
+    given: _falling,
+    then: (show) async {
+      show.move();
+      await show.frame();
+      show.tester.platformDispatcher.onReportTimings?.call([
+        for (var frame = 0; frame < 540; frame++) _slowFrame,
+      ]);
+      await show.frame();
+      await show.frame();
+      await show.quiet(6000);
+    },
+    fewest: 1,
+    most: 3,
+  ),
+  _row(
+    'still snow and nothing is drawn for 30 seconds',
+    given: _stillScene,
+    then: (show) => show.quiet(30000),
+    fewest: 0,
+    most: 0,
+  ),
+  _row(
+    'still snow and one frame moves the words',
+    given: _stillScene,
+    then: (show) async {
+      show.move();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'still snow and two frames in a row move the words',
+    given: _stillScene,
+    then: (show) async {
+      show.move();
+      await show.frame();
+      show.move();
+      await show.frame();
+    },
+    fewest: 2,
+    most: 2,
+  ),
+  _row(
+    'still snow and another screen takes over just after a read',
+    given: _stillScene,
+    then: (show) async {
+      show.redrawBar();
+      await show.frame();
+      await show.quiet(100);
+      await show.mount(lift: 40);
+    },
+    fewest: 2,
+    most: 2,
+  ),
+  _row(
+    'still snow and the screen scrolls just after a read',
+    given: _stillScene,
+    then: (show) async {
+      show.redrawBar();
+      await show.frame();
+      await show.quiet(100);
+      show.scrollBy(30);
+      await show.frame();
+    },
+    fewest: 2,
+    most: 2,
+  ),
+  _row(
+    'still snow and the screen scrolls itself right after a frame',
+    given: _stillScene,
+    then: (show) async {
+      show
+        ..redrawBar()
+        ..firstAfterFrame(() => show.scrollBy(30));
+      await show.frame();
+      await show.frame();
+      await show.quiet(3000);
+    },
+    fewest: 1,
+    most: 2,
+  ),
+  _row(
+    'still snow under a 3 second animation',
+    given: _stillAnimated,
+    then: (show) => show.frames(3000),
+    fewest: 5,
+    most: 7,
+  ),
+  _row(
+    'still snow and words move during an animation',
+    given: _stillAnimated,
+    then: (show) async {
+      show.move();
+      await show.frames(560);
+    },
+    fewest: 1,
+    most: 2,
+  ),
+  _row(
+    'still snow and words move as an animation ends',
+    given: _stillAnimated,
+    then: (show) async {
+      final before = show.walks.count;
+      for (var waited = 0; waited < 60; waited++) {
+        if (show.walks.count != before) {
+          break;
+        }
+        await show.frames(16);
+      }
+      show
+        ..move()
+        ..spinning.value = false;
+      await show.frame();
+      await show.quiet(3000);
+    },
+    fewest: 2,
+    most: 2,
+  ),
+  _row(
+    'still snow and another screen takes over during an animation',
+    given: _stillAnimated,
+    then: (show) => show.mount(lift: 40),
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'still snow under 3 seconds of redraws with nothing ticking',
+    given: _stillScene,
+    then: (show) => show.poll(3000),
+    fewest: 5,
+    most: 7,
+  ),
+  _row(
+    'the last of many redraws moves the words, and one more frame is drawn',
+    given: _stillScene,
+    then: (show) async {
+      await show.poll(1000);
+      show.move();
+      await show.frame();
+      await show.quiet(3000);
+      show.redrawBar();
+      await show.frame();
+    },
+    fewest: 3,
+    most: 5,
+  ),
+  _row(
+    'words move and an animation runs behind another window',
+    given: _behind,
+    then: (show) async {
+      show
+        ..spinning.value = true
+        ..move();
+      await show.frames(2000);
+      await show.mount(lift: 40);
+      show.scrollBy(30);
+      await show.frames(500);
+    },
+    fewest: 0,
+    most: 0,
+    knows: false,
+    clear: false,
+  ),
+  _row(
+    'the app comes back from behind another window',
+    given: _behind,
+    then: (show) async {
+      show.move();
+      await show.frames(1000);
+      show.comeBack();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'the app comes back from being hidden, where no frame was drawn',
+    given: _falling,
+    then: (show) async {
+      show
+        ..hide()
+        ..move();
+      await show.frames(1000);
+      show.comeBack();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'the app comes back to still snow under an animation',
+    given: _stillAnimated,
+    then: (show) async {
+      show
+        ..goBehind()
+        ..move();
+      await show.frames(1000);
+      show.comeBack();
+      await show.frames(1000);
+    },
+    fewest: 2,
+    most: 3,
+  ),
+  _row(
+    'the snow goes still behind another window',
+    given: _behind,
+    then: (show) async {
+      show
+        ..move()
+        ..calm(on: true);
+      await show.frames(1000);
+    },
+    fewest: 0,
+    most: 0,
+    knows: false,
+    clear: false,
+  ),
+  _row(
+    'the app comes back to snow that went still behind another window',
+    given: _behind,
+    then: (show) async {
+      show
+        ..move()
+        ..calm(on: true);
+      await show.frames(1000);
+      show.comeBack();
+      await show.frames(32);
+      await show.quiet(3000);
+    },
+    fewest: 1,
+    most: 2,
+  ),
+  _row(
+    'the app comes back to a dialog',
+    given: _underDialog,
+    then: (show) async {
+      show
+        ..goBehind()
+        ..move();
+      await show.frames(1000);
+      show.comeBack();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'nobody has touched the app for five minutes',
+    given: (show) async {
+      await _falling(show);
+      await _quietFor(show.tester, AttentionController.awayAfter);
+      await show.frame();
+    },
+    then: (show) async {
+      show.move();
+      await show.frames(1000);
+    },
+    fewest: 0,
+    most: 0,
+    knows: false,
+    clear: false,
+  ),
+  _row(
+    'winter starts behind another window',
+    given: (show) async {
+      await show.mount(season: null);
+      show.goBehind();
+      await show.frame();
+    },
+    then: (show) async {
+      _setSeason(show.container, _winter);
+      await show.frame();
+      await show.frames(1000);
+    },
+    fewest: 1,
+    most: 1,
+  ),
+  _row(
+    'winter ends and starts again',
+    given: _falling,
+    then: (show) async {
+      _setSeason(show.container, null);
+      await show.frame();
+      show.move();
+      await show.frame();
+      _setSeason(show.container, _winter);
+      await show.frame();
+      await show.frame();
+    },
+    fewest: 1,
+    most: 2,
+  ),
+];
+
 void main() {
+  testWidgets('the snow reads the words in every situation as the table says', (
+    tester,
+  ) async {
+    final wrong = <String>[];
+    for (final row in _wordTable) {
+      _sizeWindow(tester, const Size(1024, 800));
+      final show = _WordShow(tester);
+      await row.given(show);
+      final before = show.walks.count;
+      await row.then(show);
+      final reads = (show.walks.count - before) / _walksPerRead;
+      wrong.addAll([
+        for (final fault in show.faults(
+          reads: reads.ceil(),
+          fewest: row.fewest,
+          most: row.most,
+          knows: row.knows,
+          clear: row.clear,
+        ))
+          '${row.when}: the snow $fault',
+      ]);
+      await show.remove();
+    }
+    expect(wrong, isEmpty, reason: wrong.join('\n'));
+  }, semanticsEnabled: false);
+
   testWidgets('snow never stays where the last screen had its edges', (
     tester,
   ) async {
@@ -1676,6 +2407,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
       await _expectStill(tester, timers, scene, 'behind a dialog');
       screen.value = const _OneLedge();
       await tester.pump();

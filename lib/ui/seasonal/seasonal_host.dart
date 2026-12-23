@@ -29,6 +29,8 @@ import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 
 enum SnowFigureSize { none, small, large }
 
+enum _WordsNews { none, changed, missed }
+
 class SeasonalHost extends ConsumerStatefulWidget {
   const SeasonalHost({
     super.key,
@@ -52,9 +54,7 @@ class SeasonalHost extends ConsumerStatefulWidget {
   static const double movedPlaysFor = 3;
   static const double pointerPlaysFor = 0.4;
   static const double nearSnow = 60;
-  static const double wordsEvery = 0.5;
-  static const int streamFrames = 2;
-  static const double streamWithin = 1;
+  static const Duration wordsEvery = Duration(milliseconds: 500);
   static const double largeFigure = 145;
   static const double figureFromHeight = 800;
   static const double smallestFigureScale = 0.7;
@@ -113,16 +113,10 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   double _movedFor = 0;
   MouseCursor _cursor = MouseCursor.defer;
   bool _cursorQueued = false;
-  bool _wordsQueued = false;
-  bool _wordReaderArmed = false;
-  bool _wordsDirty = true;
-  bool _wordsMissedUnseen = false;
-  bool _tickingAtLastFrame = false;
-  List<Duration> _framesWithoutTimer = const [];
-  bool _frameCounted = false;
-  bool _frameRead = false;
-  double _wordsClock = 0;
-  Duration _wordsReadAt = Duration.zero;
+  _WordsNews _wordsNews = _WordsNews.changed;
+  Duration _wordsRestUntil = Duration.zero;
+  bool _awaitingFrame = false;
+  bool _ticking = false;
 
   int _direction = 0;
   double _run = 0;
@@ -144,8 +138,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.screen, widget.screen) ||
         oldWidget.figures != widget.figures) {
-      _wordsDirty = true;
-      _queueWords();
+      _considerWords(_WordsNews.changed);
       _queueCursor();
     }
   }
@@ -183,8 +176,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       !_attention.away &&
       _appState == AppLifecycleState.resumed;
 
-  bool get _readsWordsAfterFrames => mounted && _timer == null && _seen;
-
   bool get _playing =>
       _playingFor > 0 || _movedFor > 0 || _gripping || (_scene?.busy ?? false);
 
@@ -207,16 +198,15 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _hintAsked = false;
     _lastBounds = null;
     _stillPainted = false;
-    _wordsDirty = true;
+    _wordsNews = _WordsNews.changed;
     _bounds = ref.read(windowBoundsProvider).listen(_windowMoved);
     _startTimings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(_scene, scene)) {
         return;
       }
-      scene.origin = _frameKey.currentContext?.findRenderObject() as RenderBox?;
-      _refreshWords();
-      _syncTimer();
+      _readWords();
+      _syncTimer(frameDrawn: true);
     });
   }
 
@@ -239,10 +229,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _stillPainted = false;
     _playingFor = 0;
     _movedFor = 0;
-    _wordsClock = 0;
-    _wordsMissedUnseen = false;
-    _tickingAtLastFrame = false;
-    _framesWithoutTimer = const [];
+    _ticking = false;
     _direction = 0;
     _run = 0;
     _turns = const [];
@@ -280,13 +267,18 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     }
   }
 
-  void _syncTimer() {
+  void _syncTimer({bool frameDrawn = false}) {
+    final wasFalling = _timer != null;
     if (mounted && _awake) {
       _runTimer();
     } else {
       _stopTimer();
     }
-    _syncWordReader();
+    final stopped = wasFalling && _timer == null;
+    _considerWords(
+      stopped ? _WordsNews.changed : _WordsNews.none,
+      frameDrawn: frameDrawn,
+    );
   }
 
   void _runTimer() {
@@ -309,87 +301,61 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _timerInterval = null;
   }
 
-  bool get _layoutSettled => switch (SchedulerBinding.instance.schedulerPhase) {
-    SchedulerPhase.postFrameCallbacks => true,
-    SchedulerPhase.idle => !SchedulerBinding.instance.hasScheduledFrame,
-    _ => false,
-  };
-
-  void _syncWordReader() {
-    if (_scene != null && !_seen) {
-      _wordsDirty = true;
-      _wordsMissedUnseen = true;
+  void _considerWords(_WordsNews news, {bool frameDrawn = false}) {
+    if (_scene == null) {
       return;
     }
-    if (_wordsMissedUnseen) {
-      _refreshWords();
-    }
-    if (!_readsWordsAfterFrames) {
+    if (!_seen) {
+      _wordsNews = _WordsNews.missed;
       return;
     }
-    if (_wordsDirty && _layoutSettled) {
-      _refreshWords();
-    }
-    _armWordReader();
-  }
-
-  void _armWordReader() {
-    if (_wordReaderArmed) {
+    final scheduler = SchedulerBinding.instance;
+    final phase = scheduler.schedulerPhase;
+    if (!frameDrawn && phase == SchedulerPhase.postFrameCallbacks) {
+      scheduleMicrotask(() {
+        if (mounted) {
+          _considerWords(news);
+        }
+      });
       return;
     }
-    _wordReaderArmed = true;
-    WidgetsBinding.instance.addPostFrameCallback(_frameDrawnWithoutTimer);
+    if (news.index > _wordsNews.index) {
+      _wordsNews = news;
+    }
+    final layoutCurrent =
+        frameDrawn ||
+        (phase == SchedulerPhase.idle && !scheduler.hasScheduledFrame);
+    if (_wordsDue && layoutCurrent) {
+      _readWords();
+    }
+    if (_wordsDue || _timer == null) {
+      _awaitFrame();
+    }
   }
 
-  void _frameDrawnWithoutTimer(Duration _) {
-    _wordReaderArmed = false;
-    if (!_readsWordsAfterFrames) {
-      _tickingAtLastFrame = false;
-      _framesWithoutTimer = const [];
+  bool get _wordsDue =>
+      _wordsNews != _WordsNews.none || _now() >= _wordsRestUntil;
+
+  void _awaitFrame() {
+    if (_awaitingFrame) {
       return;
     }
-    final now = _now();
-    final ticking = SchedulerBinding.instance.transientCallbackCount > 0;
-    final animationEnded = _tickingAtLastFrame && !ticking;
-    _tickingAtLastFrame = ticking;
-    final framesStreaming =
-        _framesWithoutTimer.length == SeasonalHost.streamFrames &&
-        now - _framesWithoutTimer.first < _seconds(SeasonalHost.streamWithin);
-    _countFrameWithoutTimer(now);
-    final readLongAgo = now - _wordsReadAt >= _seconds(SeasonalHost.wordsEvery);
-    if (_wordsDirty || !framesStreaming || animationEnded || readLongAgo) {
-      _refreshWords();
-    }
-    _armWordReader();
+    _awaitingFrame = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _frameDrawn());
   }
 
-  bool get _inDrawnFrame =>
-      SchedulerBinding.instance.schedulerPhase ==
-      SchedulerPhase.postFrameCallbacks;
-
-  void _forgetFrameWhenDone() {
-    scheduleMicrotask(() {
-      _frameCounted = false;
-      _frameRead = false;
-    });
-  }
-
-  void _countFrameWithoutTimer(Duration at) {
-    if (_frameCounted) {
+  void _frameDrawn() {
+    _awaitingFrame = false;
+    if (!mounted) {
       return;
     }
-    _frameCounted = true;
-    _forgetFrameWhenDone();
-    _framesWithoutTimer = List.unmodifiable([
-      ..._framesWithoutTimer.skip(
-        _framesWithoutTimer.length == SeasonalHost.streamFrames ? 1 : 0,
-      ),
-      at,
-    ]);
+    final wasTicking = _ticking;
+    _ticking = SchedulerBinding.instance.transientCallbackCount > 0;
+    _considerWords(
+      wasTicking && !_ticking ? _WordsNews.changed : _WordsNews.none,
+      frameDrawn: true,
+    );
   }
-
-  static Duration _seconds(double seconds) =>
-      Duration(microseconds: (seconds * 1e6).round());
 
   void _tick() {
     final scene = _scene;
@@ -410,10 +376,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     scene.step(seconds);
     _playingFor = max(0, _playingFor - seconds);
     _movedFor = max(0, _movedFor - seconds);
-    _wordsClock += seconds;
-    if (_wordsDirty || _wordsClock >= SeasonalHost.wordsEvery) {
-      _refreshWords();
-    }
     _syncTimer();
   }
 
@@ -442,12 +404,11 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       return;
     }
     _stillPainted = true;
-    _stopTimer();
     _letGo();
     scene.flakes.scatter();
     scene.startShare = SnowScene.stillShare;
     scene.fillAll(SnowScene.stillShare);
-    _refreshWords();
+    _placeFigures(scene.words, atOnce: true);
   }
 
   void _resized(Size size) {
@@ -462,8 +423,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       _applyWanted();
       scene.flakes.scatter();
     }
-    _wordsDirty = true;
-    _queueWords();
+    _considerWords(_WordsNews.changed);
   }
 
   void _windowMoved(Rect next) {
@@ -524,54 +484,17 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   RenderBox? get _frame =>
       _frameKey.currentContext?.findRenderObject() as RenderBox?;
 
-  void _queueWords() {
-    if (_wordsQueued) {
-      return;
-    }
-    _wordsQueued = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _wordsQueued = false;
-      if (!mounted) {
-        return;
-      }
-      if (_scene != null && !_seen) {
-        _wordsDirty = true;
-        _wordsMissedUnseen = true;
-        return;
-      }
-      _refreshWords();
-    });
-  }
-
-  void _refreshWords() {
-    if (_wordsMissedUnseen && !_layoutSettled) {
-      _queueWords();
-      return;
-    }
+  void _readWords() {
     final scene = _scene;
     final frame = _frame;
-    final figuresAtOnce = _still || !_awake || _wordsMissedUnseen;
-    final drawnFrame = _inDrawnFrame;
-    if (drawnFrame && _timer == null && _seen) {
-      _countFrameWithoutTimer(_now());
-    }
-    if (drawnFrame && _frameRead && !_wordsDirty && scene != null) {
-      _placeFigures(scene.words, atOnce: figuresAtOnce);
-      return;
-    }
-    _wordsClock = 0;
-    _wordsDirty = false;
-    _wordsReadAt = _now();
-    if (_seen) {
-      _wordsMissedUnseen = false;
-    }
-    if (drawnFrame) {
-      _frameRead = true;
-      _forgetFrameWhenDone();
-    }
     if (scene == null || frame == null || !frame.hasSize) {
       return;
     }
+    final figuresAtOnce = _still || !_awake || _wordsNews == _WordsNews.missed;
+    _wordsNews = _WordsNews.none;
+    final now = _now();
+    final rested = now - _wordsRestUntil >= SeasonalHost.wordsEvery;
+    _wordsRestUntil = rested ? now : now + SeasonalHost.wordsEvery;
     scene.origin = frame;
     final boxes = [
       for (final layer in _layers) ...wordsAndControls(layer, frame),
@@ -919,7 +842,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         if (_still) {
           _enterStill();
         }
-        _syncTimer();
+        _syncTimer(frameDrawn: true);
         _invite();
       });
     } else {
@@ -990,8 +913,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
                   ),
                   NotificationListener<ScrollNotification>(
                     onNotification: (_) {
-                      _wordsDirty = true;
-                      _queueWords();
+                      _considerWords(_WordsNews.changed);
                       return false;
                     },
                     child: KeyedSubtree(key: _screenKey, child: widget.screen),
