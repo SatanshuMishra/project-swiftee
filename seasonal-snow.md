@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T08:02:54.321Z
+Updated: 2026-12-23T08:02:57.935Z
 Next ids: c6 D2 R1 S2
 
 ## Goal
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The user approved the read-back; the spec, 25 criteria and 16 Steps are written and pass interphase's checks, and one spec reviewer is reading them. No product code is written.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan, with the spec reviewer's 19 points fixed, is handed off, and the pipeline drive is building it on the branch feat/seasonal-snow.
 
 ## Next step
 
-The drive entered build and runs it next.
+Wait for the pipeline drive of slug seasonal-snow to rest, then act on the next sentence its wait prints.
 
 ## Decisions in force
 
@@ -41,7 +41,6 @@ The drive entered build and runs it next.
 - Decisions and binding rules: docs/specs/seasonal-snow.decisions.md
 - Spec, record and items: docs/specs/seasonal-snow.md, .record.json, .items.json
 - Pictures of the approved look: docs/specs/seasonal-snow.boards/
-- Scripts that write the record, tasks and spec: /private/tmp/claude-501/s/917142365395/scratchpad/record (build.py, tasks.py, unaffected.py, spec.py)
-- Run home with the facts file: ~/.mitosis/project-swiftee/seasonal-snow
-- Glossary of the app's terms: GLOSSARY.md
+- Run home: ~/.mitosis/project-swiftee/seasonal-snow
+- Glossary and decision records, in the run home until the first pull request: GLOSSARY.md, docs/adr/0001 and 0002
 - User's mix: steady snow, settles, snow-Misu and snowman, Misu throws back; no lights, no frost
