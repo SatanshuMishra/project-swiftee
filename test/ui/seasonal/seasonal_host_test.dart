@@ -1253,6 +1253,72 @@ void main() {
     expect(changed, isEmpty, reason: 'still snow lies behind the new words');
   });
 
+  testWidgets('snow that is not falling reads words that change in place', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(686, 571));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final container = _container();
+    addTearDown(container.dispose);
+    final screen = ValueNotifier<Widget>(const SizedBox.expand());
+    addTearDown(screen.dispose);
+    final bubble = ValueNotifier<Widget>(const SizedBox.shrink());
+    addTearDown(bubble.dispose);
+    await tester.pumpWidget(
+      _app(
+        container,
+        _Shown(screen),
+        above: [_Shown(bubble)],
+        figures: SnowFigureSize.large,
+      ),
+    );
+    final scene = _sceneOf(tester)!;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(_standing(scene), hasLength(2));
+
+    screen.value = const _WordsOnTheGround();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final words = tester.getRect(find.text(_WordsOnTheGround.words));
+    expect(scene.text, contains(words), reason: 'still snow missed the words');
+    _expectClear(tester, scene, 'once words appeared under still snow');
+
+    bubble.value = const Positioned(
+      right: 16,
+      bottom: 24,
+      child: Text('Placeholder bubble'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final said = tester.getRect(find.text('Placeholder bubble'));
+    expect(scene.text, contains(said), reason: 'still snow missed the bubble');
+    _expectClear(tester, scene, 'once a bubble appeared above still snow');
+    _expectNoFrameScheduled(tester, 'once still snow read the new words');
+
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    bubble.value = const SizedBox.shrink();
+    screen.value = const SizedBox.expand();
+    await _snowFor(tester, const Duration(seconds: 2));
+    expect(scene.text, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+
+    screen.value = const _WordsOnTheGround();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      scene.text,
+      contains(tester.getRect(find.text(_WordsOnTheGround.words))),
+      reason: 'snow asleep behind another window missed the words',
+    );
+    _expectClear(tester, scene, 'once words appeared behind another window');
+    _expectNoFrameScheduled(tester, 'once sleeping snow read the new words');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
+
   testWidgets('falling snow redraws at most thirty one times a second', (
     tester,
   ) async {

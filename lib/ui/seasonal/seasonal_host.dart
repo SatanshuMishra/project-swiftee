@@ -112,6 +112,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   MouseCursor _cursor = MouseCursor.defer;
   bool _cursorQueued = false;
   bool _wordsQueued = false;
+  bool _readingEachFrame = false;
   bool _wordsDirty = true;
   double _wordsClock = 0;
 
@@ -282,6 +283,24 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _timer?.cancel();
     _timer = null;
     _timerInterval = null;
+    _readWordsEachFrame();
+  }
+
+  void _readWordsEachFrame() {
+    if (_readingEachFrame) {
+      return;
+    }
+    _readingEachFrame = true;
+    WidgetsBinding.instance.addPostFrameCallback(_frameDrawnWithoutTimer);
+  }
+
+  void _frameDrawnWithoutTimer(Duration _) {
+    _readingEachFrame = false;
+    if (!mounted || _scene == null || _timer != null) {
+      return;
+    }
+    _refreshWords();
+    _readWordsEachFrame();
   }
 
   void _tick() {
@@ -485,7 +504,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       if (place != null) {
         taken.add(place);
       }
-      scene.placeFigure(kind, place, now: _still);
+      scene.placeFigure(kind, place, now: _still || !_awake);
     }
   }
 

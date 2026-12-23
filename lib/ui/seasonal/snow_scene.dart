@@ -355,7 +355,8 @@ final class SnowScene {
 
   void placeFigure(SnowFigureKind kind, Rect? place, {bool now = false}) {
     final slot = _slotOf(kind);
-    if (!now && slot.place == place) {
+    final settled = slot.box == place && slot.shown == (place == null ? 0 : 1);
+    if (slot.place == place && (!now || settled)) {
       return;
     }
     slot.place = place;
