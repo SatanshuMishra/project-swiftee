@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:20:47.510Z
+Updated: 2026-12-23T07:29:05.377Z
 Next ids: c6 D1 R1 S2
 
 ## Goal
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-Interview: nine questions are with the user and unanswered. The user has added binding snow-quality rules, already in the decisions file. Nothing is built.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The record's seams, criteria and Steps are being written. No product code is written.
 
 ## Next step
 
-Record the user's answers to the nine-question round in docs/specs/seasonal-snow.decisions.md, then prove window-move events during a real drag in a VMLab macOS and Windows machine (onWindowMoved on macOS, onWindowMove on Windows), design the Steps and hold the read-back.
+Write the seams, criteria and Steps into docs/specs/seasonal-snow.record.json, run interphase's record checks, and hold the one read-back with the user.
 
 ## Decisions in force
 
