@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T08:02:57.935Z
-Next ids: c6 D2 R1 S2
+Updated: 2026-12-23T08:03:10.228Z
+Next ids: c6 D2 R3 S2
 
 ## Goal
 
@@ -28,6 +28,9 @@ Wait for the pipeline drive of slug seasonal-snow to rest, then act on the next 
 - D1 hand-off: build the approved seasonal effects plan as one feature pull request: Hand the approved plan to the pipeline as one feature pull request. The run asks nothing more; processor use on a Mac and everything on Windows stay marked unproven, and only the user merges.
 
 ## Open risks
+
+- R1 Processor use on a Mac is measured only in a test copy of the app, 8.9% of one core at rest against a limit of 10%, so the finished app needs its own measurement before release.
+- R2 Nothing is tried on Windows: neither the cost nor whether the window reports its place while it is dragged. The user tries the build on a real Windows PC before releasing.
 
 ## Settled, do not reopen
 
