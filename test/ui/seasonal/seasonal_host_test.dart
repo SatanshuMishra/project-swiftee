@@ -537,6 +537,7 @@ const _frame = Duration(milliseconds: 16);
 const _walksPerRead = 2;
 const _readsInOneSecond = 3;
 const _readsInThreeSeconds = 7;
+const _readsInFourSecondsAndBack = 9;
 
 Future<void> _framesFor(WidgetTester tester, Duration length) async {
   for (var spent = Duration.zero; spent < length; spent += _frame) {
@@ -1445,6 +1446,31 @@ void main() {
     _expectClear(tester, scene, 'within one snow step of coming back');
     await _snowFor(tester, const Duration(seconds: 1));
     _expectClear(tester, scene, 'once the app came back to new words');
+
+    screen.value = const SizedBox.expand();
+    await _snowFor(tester, const Duration(seconds: 2));
+    expect(scene.text, isEmpty);
+    expect(_standing(scene), hasLength(2));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+
+    screen.value = const _WordsOnTheGround();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(_tick);
+    expect(
+      scene.text,
+      contains(tester.getRect(find.text(_WordsOnTheGround.words))),
+      reason: 'snow back from being hidden missed the words',
+    );
+    _expectClear(tester, scene, 'within one snow step of coming back hidden');
+    await _snowFor(tester, const Duration(seconds: 1));
+    _expectClear(tester, scene, 'once the app came back hidden to new words');
   });
 
   testWidgets(
@@ -1481,6 +1507,7 @@ void main() {
         reason: 'the snow read words behind another window',
       );
       expect(scene.steps, steps);
+      final back = walks.count;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -1497,6 +1524,11 @@ void main() {
         walks.count - still,
         lessThanOrEqualTo(_walksPerRead * _readsInThreeSeconds),
         reason: 'still snow read the words on every frame of an animation',
+      );
+      expect(
+        walks.count - back,
+        lessThanOrEqualTo(_walksPerRead * _readsInFourSecondsAndBack),
+        reason: 'the snow read the words on every frame of its return',
       );
 
       final before = walks.count;

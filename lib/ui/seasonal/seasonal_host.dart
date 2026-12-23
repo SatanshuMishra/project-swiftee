@@ -118,7 +118,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   bool _wordsDirty = true;
   bool _wordsMissedUnseen = false;
   bool _tickingAtLastFrame = false;
-  List<Duration> _lastFramesWithoutTimer = const [];
+  List<Duration> _lastLooks = const [];
   double _wordsClock = 0;
   Duration _wordsReadAt = Duration.zero;
 
@@ -240,7 +240,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _wordsClock = 0;
     _wordsMissedUnseen = false;
     _tickingAtLastFrame = false;
-    _lastFramesWithoutTimer = const [];
+    _lastLooks = const [];
     _direction = 0;
     _run = 0;
     _turns = const [];
@@ -308,7 +308,8 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   }
 
   bool get _layoutSettled => switch (SchedulerBinding.instance.schedulerPhase) {
-    SchedulerPhase.idle || SchedulerPhase.postFrameCallbacks => true,
+    SchedulerPhase.postFrameCallbacks => true,
+    SchedulerPhase.idle => !SchedulerBinding.instance.hasScheduledFrame,
     _ => false,
   };
 
@@ -319,11 +320,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       return;
     }
     if (_wordsMissedUnseen) {
-      if (_layoutSettled) {
-        _refreshWords();
-      } else {
-        _queueWords();
-      }
+      _refreshWords();
     }
     if (!_readsWordsAfterFrames) {
       return;
@@ -346,7 +343,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _wordReaderArmed = false;
     if (!_readsWordsAfterFrames) {
       _tickingAtLastFrame = false;
-      _lastFramesWithoutTimer = const [];
+      _lastLooks = const [];
       return;
     }
     final now = _now();
@@ -354,20 +351,26 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     final animationEnded = _tickingAtLastFrame && !ticking;
     _tickingAtLastFrame = ticking;
     final framesStreaming =
-        _lastFramesWithoutTimer.length == SeasonalHost.streamFrames &&
-        now - _lastFramesWithoutTimer.first <
-            _seconds(SeasonalHost.streamWithin);
-    _lastFramesWithoutTimer = List.unmodifiable([
-      ..._lastFramesWithoutTimer.skip(
-        _lastFramesWithoutTimer.length == SeasonalHost.streamFrames ? 1 : 0,
-      ),
-      now,
-    ]);
+        _lastLooks.length == SeasonalHost.streamFrames &&
+        now - _lastLooks.first < _seconds(SeasonalHost.streamWithin);
+    _look(now);
     final readLongAgo = now - _wordsReadAt >= _seconds(SeasonalHost.wordsEvery);
     if (_wordsDirty || !framesStreaming || animationEnded || readLongAgo) {
       _refreshWords();
     }
     _armWordReader();
+  }
+
+  void _look(Duration at) {
+    if (_lastLooks.isNotEmpty && _lastLooks.last == at) {
+      return;
+    }
+    _lastLooks = List.unmodifiable([
+      ..._lastLooks.skip(
+        _lastLooks.length == SeasonalHost.streamFrames ? 1 : 0,
+      ),
+      at,
+    ]);
   }
 
   static Duration _seconds(double seconds) =>
@@ -429,7 +432,11 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     scene.flakes.scatter();
     scene.startShare = SnowScene.stillShare;
     scene.fillAll(SnowScene.stillShare);
-    _refreshWords();
+    if (_wordsDirty || _wordsMissedUnseen) {
+      _refreshWords();
+    } else {
+      _placeFigures(scene.words, atOnce: true);
+    }
   }
 
   void _resized(Size size) {
@@ -526,12 +533,17 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   }
 
   void _refreshWords() {
+    if (_wordsMissedUnseen && !_layoutSettled) {
+      _queueWords();
+      return;
+    }
     final scene = _scene;
     final frame = _frame;
     final figuresAtOnce = _still || !_awake || _wordsMissedUnseen;
     _wordsClock = 0;
     _wordsDirty = false;
     _wordsReadAt = _now();
+    _look(_wordsReadAt);
     if (_seen) {
       _wordsMissedUnseen = false;
     }
