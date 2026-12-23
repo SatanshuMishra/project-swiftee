@@ -161,6 +161,15 @@ Widget _app(
 SnowScene? _sceneOf(WidgetTester tester) =>
     SeasonalScope.of(tester.element(find.byKey(_screen)));
 
+final _slowFrame = ui.FrameTiming(
+  vsyncStart: 0,
+  buildStart: 0,
+  buildFinish: 10000,
+  rasterStart: 10000,
+  rasterFinish: 20000,
+  rasterFinishWallTime: 20000,
+);
+
 Future<void> _snowFor(WidgetTester tester, Duration length) async {
   final end = length.inMicroseconds;
   for (var spent = 0; spent < end; spent += 100000) {
@@ -1471,6 +1480,41 @@ void main() {
     _expectClear(tester, scene, 'within one snow step of coming back hidden');
     await _snowFor(tester, const Duration(seconds: 1));
     _expectClear(tester, scene, 'once the app came back hidden to new words');
+
+    for (final (still, goStill) in <(String, void Function())>[
+      (
+        'reduced motion',
+        () => tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true),
+      ),
+      (
+        'a still pace',
+        () => tester.platformDispatcher.onReportTimings?.call([
+          for (var frame = 0; frame < 540; frame++) _slowFrame,
+        ]),
+      ),
+    ]) {
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      screen.value = const SizedBox.expand();
+      await _snowFor(tester, const Duration(seconds: 2));
+      expect(scene.text, isEmpty);
+      screen.value = const _WordsOnTheGround();
+      await tester.pump();
+      expect(scene.text, isEmpty, reason: 'falling snow read words early');
+      goStill();
+      await tester.pump();
+      await tester.pump();
+      final stilled = scene.steps;
+      await tester.binding.delayed(const Duration(seconds: 6));
+      expect(scene.steps, stilled, reason: '$still left the snow falling');
+      expect(
+        scene.text,
+        contains(tester.getRect(find.text(_WordsOnTheGround.words))),
+        reason: 'snow going still through $still missed words drawn as it fell',
+      );
+      _expectClear(tester, scene, 'once $still stilled the snow on new words');
+      _expectNoFrameScheduled(tester, 'once $still stilled the snow');
+    }
   });
 
   testWidgets(
