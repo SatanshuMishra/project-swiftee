@@ -112,9 +112,10 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   MouseCursor _cursor = MouseCursor.defer;
   bool _cursorQueued = false;
   bool _wordsQueued = false;
-  bool _readingEachFrame = false;
+  bool _wordReaderArmed = false;
   bool _wordsDirty = true;
   double _wordsClock = 0;
+  Duration _wordsReadAt = Duration.zero;
 
   int _direction = 0;
   double _run = 0;
@@ -168,6 +169,14 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       _attention.focused &&
       !_attention.away &&
       _appState == AppLifecycleState.resumed;
+
+  bool get _seen =>
+      _scene != null &&
+      _attention.focused &&
+      !_attention.away &&
+      _appState == AppLifecycleState.resumed;
+
+  bool get _readsWordsAfterFrames => mounted && _timer == null && _seen;
 
   bool get _playing =>
       _playingFor > 0 || _movedFor > 0 || _gripping || (_scene?.busy ?? false);
@@ -262,10 +271,15 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   }
 
   void _syncTimer() {
-    if (!mounted || !_awake) {
+    if (mounted && _awake) {
+      _runTimer();
+    } else {
       _stopTimer();
-      return;
     }
+    _syncWordReader();
+  }
+
+  void _runTimer() {
     final interval = _scene!.pace.interval(playing: _playing);
     if (_timer != null && interval == _timerInterval) {
       return;
@@ -283,24 +297,44 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _timer?.cancel();
     _timer = null;
     _timerInterval = null;
-    _readWordsEachFrame();
   }
 
-  void _readWordsEachFrame() {
-    if (_readingEachFrame) {
+  void _syncWordReader() {
+    if (_scene != null && !_seen) {
+      _wordsDirty = true;
+    }
+    if (!_readsWordsAfterFrames) {
       return;
     }
-    _readingEachFrame = true;
+    if (_wordsDirty &&
+        SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      _refreshWords();
+    }
+    _armWordReader();
+  }
+
+  void _armWordReader() {
+    if (_wordReaderArmed) {
+      return;
+    }
+    _wordReaderArmed = true;
     WidgetsBinding.instance.addPostFrameCallback(_frameDrawnWithoutTimer);
   }
 
   void _frameDrawnWithoutTimer(Duration _) {
-    _readingEachFrame = false;
-    if (!mounted || _scene == null || _timer != null) {
+    _wordReaderArmed = false;
+    if (!_readsWordsAfterFrames) {
       return;
     }
-    _refreshWords();
-    _readWordsEachFrame();
+    final animationEnded =
+        SchedulerBinding.instance.transientCallbackCount == 0;
+    final readLongAgo =
+        _now() - _wordsReadAt >=
+        Duration(microseconds: (SeasonalHost.wordsEvery * 1e6).round());
+    if (_wordsDirty || animationEnded || readLongAgo) {
+      _refreshWords();
+    }
+    _armWordReader();
   }
 
   void _tick() {
@@ -454,6 +488,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     final frame = _frame;
     _wordsClock = 0;
     _wordsDirty = false;
+    _wordsReadAt = _now();
     if (scene == null || frame == null || !frame.hasSize) {
       return;
     }

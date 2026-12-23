@@ -533,6 +533,108 @@ class _Busy extends StatelessWidget {
   );
 }
 
+const _frame = Duration(milliseconds: 16);
+const _walksPerRead = 2;
+
+Future<void> _framesFor(WidgetTester tester, Duration length) async {
+  for (var spent = Duration.zero; spent < length; spent += _frame) {
+    await tester.pump(_frame);
+  }
+}
+
+final class _Walks {
+  int count = 0;
+}
+
+class _CountedWalks extends SingleChildRenderObjectWidget {
+  const _CountedWalks({required this.walks, super.child});
+
+  final _Walks walks;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCountedWalks(walks);
+}
+
+class _RenderCountedWalks extends RenderProxyBox {
+  _RenderCountedWalks(this.walks);
+
+  final _Walks walks;
+
+  @override
+  void visitChildren(RenderObjectVisitor visitor) {
+    walks.count++;
+    super.visitChildren(visitor);
+  }
+}
+
+class _SpinningRecord extends StatefulWidget {
+  const _SpinningRecord({required this.spinning, required this.walks});
+
+  static const playing = 'Name the song before the record stops.';
+  static const after = 'The record stopped. Pick your answer.';
+
+  final ValueNotifier<bool> spinning;
+  final _Walks walks;
+
+  @override
+  State<_SpinningRecord> createState() => _SpinningRecordState();
+}
+
+class _SpinningRecordState extends State<_SpinningRecord>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  )..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.spinning.addListener(_spinningChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.spinning.removeListener(_spinningChanged);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  void _spinningChanged() {
+    if (!widget.spinning.value) {
+      _spin.stop();
+    }
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => _CountedWalks(
+    walks: widget.walks,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RotationTransition(
+            turns: _spin,
+            child: const SizedBox.square(
+              dimension: 120,
+              child: ColoredBox(color: Color(0xFF202020)),
+            ),
+          ),
+          Text(
+            widget.spinning.value
+                ? _SpinningRecord.playing
+                : _SpinningRecord.after,
+          ),
+          for (final answer in const ['Willow', 'Cardigan', 'Exile', 'Seven'])
+            ElevatedButton(onPressed: () {}, child: Text(answer)),
+        ],
+      ),
+    ),
+  );
+}
+
 class _WordsOnTheGround extends StatelessWidget {
   const _WordsOnTheGround();
 
@@ -1309,15 +1411,86 @@ void main() {
     screen.value = const _WordsOnTheGround();
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(_tick);
     expect(
       scene.text,
       contains(tester.getRect(find.text(_WordsOnTheGround.words))),
-      reason: 'snow asleep behind another window missed the words',
+      reason: 'snow back from behind another window missed the words',
     );
-    _expectClear(tester, scene, 'once words appeared behind another window');
-    _expectNoFrameScheduled(tester, 'once sleeping snow read the new words');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _snowFor(tester, const Duration(seconds: 1));
+    _expectClear(tester, scene, 'once the app came back to new words');
   });
+
+  testWidgets(
+    'the snow reads no words while nobody sees it and few while it is still',
+    (tester) async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container();
+      addTearDown(container.dispose);
+      final walks = _Walks();
+      final spinning = ValueNotifier<bool>(true);
+      addTearDown(spinning.dispose);
+      await tester.pumpWidget(
+        _app(
+          container,
+          _SpinningRecord(spinning: spinning, walks: walks),
+          figures: SnowFigureSize.small,
+        ),
+      );
+      final scene = _sceneOf(tester)!;
+      await _snowFor(tester, const Duration(seconds: 1));
+      expect(walks.count, greaterThan(0), reason: 'falling snow read nothing');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      final behind = walks.count;
+      final steps = scene.steps;
+      await _framesFor(tester, const Duration(seconds: 2));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(
+        walks.count,
+        behind,
+        reason: 'the snow read words behind another window',
+      );
+      expect(scene.steps, steps);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _framesFor(tester, const Duration(seconds: 1));
+      final still = walks.count;
+      const spell = Duration(seconds: 3);
+      await _framesFor(tester, spell);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      final mostReads =
+          spell.inMicroseconds / 1e6 / SeasonalHost.wordsEvery + 1;
+      expect(
+        walks.count - still,
+        lessThanOrEqualTo(_walksPerRead * mostReads),
+        reason: 'still snow read the words on every frame of an animation',
+      );
+
+      final before = walks.count;
+      while (walks.count == before) {
+        await tester.pump(_frame);
+      }
+      await tester.pump(_frame);
+      spinning.value = false;
+      await tester.pump();
+      expect(
+        scene.text,
+        contains(tester.getRect(find.text(_SpinningRecord.after))),
+        reason: 'still snow missed words that changed as the record stopped',
+      );
+      await tester.pump();
+      _expectNoFrameScheduled(tester, 'once the record stopped');
+    },
+    semanticsEnabled: false,
+  );
 
   testWidgets('falling snow redraws at most thirty one times a second', (
     tester,
