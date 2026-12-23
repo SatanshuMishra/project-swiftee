@@ -1,6 +1,6 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T05:39:45.550Z
+Updated: 2026-12-23T05:55:13.296Z
 Next ids: c7 D9 R3 S1
 
 ## Goal
@@ -9,12 +9,12 @@ Fix the five defects the v0.5.5 end-to-end test found on macOS and Windows: rese
 
 ## Done when
 
-- [ ] c1 Resetting progress writes a backup of the save first, and Restore backup brings the wiped records and stats back
-- [ ] c2 Opening Settings exposes its rows, sliders and buttons to assistive technology on macOS and Windows without opening a dialog first
-- [ ] c3 The title bar's update badge, and on Windows its minimise, maximise and close buttons, are exposed to assistive technology
-- [ ] c4 The caption of every bundled song names the track number of the era it is shown under, or no number
-- [ ] c5 After a refused room code, pressing Enter in the code field tries the code again without a click
-- [ ] c6 The fixes are in pull requests with green CI, awaiting the user's merge
+- [x] c1 Resetting progress writes a backup of the save first, and Restore backup brings the wiped records and stats back evidence: PR 90's CI build at 3b4f460 on a throwaway Mac and Windows 11: a reset left one backup with the old totals and records, Settings listed it, Restore brought them back; on macOS an unwritable save folder stopped the reset with nothing lost.
+- [x] c2 Opening Settings exposes its rows, sliders and buttons to assistive technology on macOS and Windows without opening a dialog first evidence: Same builds: Settings opened normally exposed every row, slider and button on both systems, with no accessibility error in the Windows log; VoiceOver spoke the Back button and the Volume slider.
+- [x] c3 The title bar's update badge, and on Windows its minimise, maximise and close buttons, are exposed to assistive technology evidence: Same builds: the update badge was exposed and opened its dialog on both systems; on Windows, Minimise, Maximise, Restore and Close each worked when pressed through the accessibility interface.
+- [x] c4 The caption of every bundled song names the track number of the era it is shown under, or no number evidence: All 420 bundled captions compared before and after: 69 visible numbers removed, 334 unchanged, none changed to another number; the Anti-Hero single read Midnights in a real round on macOS.
+- [x] c5 After a refused room code, pressing Enter in the code field tries the code again without a click evidence: Same builds: Enter retried a refused code on both systems, typing replaced it, a short code could be finished, and on macOS Enter also worked after a click on Join.
+- [x] c6 The fixes are in pull requests with green CI, awaiting the user's merge evidence: https://github.com/SatanshuMishra/project-swiftee/pull/90 is open, mergeable and green at 3b4f460, awaiting the user's merge.
 
 ## Where things stand
 
@@ -37,8 +37,6 @@ The drive entered awaiting-feature-merge: the feature pull request is ready to m
 
 ## Open risks
 
-- R1 Only the running app shows whether VoiceOver, Narrator and the real Windows buttons work; the tests stop at the semantics tree. Bears on c2.
-- R2 36 more captions change than the 33 reported, among them 33 live songs that lose a number counted on their live album; tell the user. Bears on c4.
 
 ## Settled, do not reopen
 
