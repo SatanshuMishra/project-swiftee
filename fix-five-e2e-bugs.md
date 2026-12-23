@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T04:08:22.471Z
-Next ids: c7 D6 R3 S1
+Updated: 2026-12-23T04:08:23.717Z
+Next ids: c7 D7 R3 S1
 
 ## Goal
 
@@ -31,6 +31,7 @@ The drive entered review and runs it next.
 - D3 lead: feature-ci-fix ci-gave-up: review: The Windows CI failure came from the runner image dropping unzip. Both Windows jobs now install a pinned unzip before the Flutter setup, a new workflow test covers it, and the feature branch is pushed as a fast-forward.
 - D4 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 - D5 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
+- D6 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
