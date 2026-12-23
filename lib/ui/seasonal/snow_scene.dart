@@ -222,6 +222,7 @@ final class SnowScene {
   final _Notifier _groundChanges = _Notifier();
   final _Notifier _look = _Notifier();
   final _Notifier _figuresChanged = _Notifier();
+  final _Notifier _wordsMoved = _Notifier();
   final List<_FigureSlot> _figures = [];
   List<Snowball> _balls = const [];
   List<_MisuThrow> _misuThrows = const [];
@@ -247,7 +248,17 @@ final class SnowScene {
 
   int get naturalCount => _natural;
 
-  List<Rect> words = const [];
+  List<Rect> _words = const [];
+
+  List<Rect> get words => _words;
+
+  set words(List<Rect> boxes) {
+    if (listEquals(boxes, _words)) {
+      return;
+    }
+    _words = List.unmodifiable(boxes);
+    _wordsMoved.tell();
+  }
 
   List<Rect> _text = const [];
 
@@ -258,7 +269,7 @@ final class SnowScene {
       return;
     }
     _text = List.unmodifiable(boxes);
-    _groundChanges.tell();
+    _wordsMoved.tell();
   }
 
   Size get size => _size;
@@ -276,6 +287,8 @@ final class SnowScene {
   Listenable get look => _look;
 
   Listenable get figuresChanged => _figuresChanged;
+
+  Listenable get wordsMoved => _wordsMoved;
 
   SnowballGrip? get grip => _grip;
 
@@ -717,6 +730,7 @@ final class SnowScene {
     _groundChanges.dispose();
     _look.dispose();
     _figuresChanged.dispose();
+    _wordsMoved.dispose();
   }
 
   _FigureSlot _slotOf(SnowFigureKind kind) {

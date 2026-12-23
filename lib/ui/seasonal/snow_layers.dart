@@ -1,7 +1,7 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:swiftie_quiz/domain/engine/snow/snow_bank.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
@@ -246,7 +246,7 @@ class BackSnowPainter extends CustomPainter {
     required this.atlas,
     required this.buffers,
     required this.palette,
-  }) : super(repaint: scene.air);
+  }) : super(repaint: Listenable.merge([scene.air, scene.wordsMoved]));
 
   final SnowScene scene;
   final FlakeAtlas atlas;
@@ -274,7 +274,7 @@ class BackSnowPainter extends CustomPainter {
 
 class GroundSnowPainter extends CustomPainter {
   GroundSnowPainter({required this.scene, required this.palette})
-    : super(repaint: scene.groundChanges);
+    : super(repaint: Listenable.merge([scene.groundChanges, scene.wordsMoved]));
 
   final SnowScene scene;
   final SnowPalette palette;
@@ -306,7 +306,7 @@ class FrontSnowPainter extends CustomPainter {
     required this.atlas,
     required this.buffers,
     required this.palette,
-  }) : super(repaint: scene.air);
+  }) : super(repaint: Listenable.merge([scene.air, scene.wordsMoved]));
 
   final SnowScene scene;
   final FlakeAtlas atlas;

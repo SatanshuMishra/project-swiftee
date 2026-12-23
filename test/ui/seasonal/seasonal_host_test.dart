@@ -1198,6 +1198,61 @@ void main() {
     }
   });
 
+  testWidgets('still snow redraws round the words of a new screen', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(686, 571));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const SizedBox.expand()));
+    final scene = _sceneOf(tester)!;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.pumpWidget(_app(container, const _WordsOnTheGround()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final words = tester.getRect(find.text(_WordsOnTheGround.words));
+    expect(scene.text, contains(words));
+    final snowy = await _picture(tester);
+
+    void repaintAll(RenderObject node) {
+      node
+        ..markNeedsPaint()
+        ..visitChildren(repaintAll);
+    }
+
+    repaintAll(tester.binding.rootElement!.renderObject!);
+    await tester.pump();
+    final redrawn = await _picture(tester);
+    var stale = 0;
+    for (var i = 0; i < snowy.pixels.length; i++) {
+      if (snowy.pixels[i] != redrawn.pixels[i]) {
+        stale++;
+      }
+    }
+    expect(stale, 0, reason: 'a snow layer kept the last screen\'s words');
+
+    await tester.pumpWidget(
+      _app(container, const _WordsOnTheGround(), host: false),
+    );
+    final plain = await _picture(tester);
+    final inside = [
+      for (var y = words.top.ceil(); y < words.bottom.floor(); y++)
+        for (var x = words.left.ceil(); x < words.right.floor(); x++)
+          if (!_nearFlake(scene, Offset(x + 0.5, y + 0.5))) (x, y),
+    ];
+    final changed = [
+      for (final (x, y) in inside)
+        if (!_sameColour(_argbAt(snowy, x, y), _argbAt(plain, x, y))) (x, y),
+    ];
+    expect(inside.length, greaterThan(words.width * words.height * 0.8));
+    expect(changed, isEmpty, reason: 'still snow lies behind the new words');
+  });
+
   testWidgets('falling snow redraws at most thirty one times a second', (
     tester,
   ) async {
