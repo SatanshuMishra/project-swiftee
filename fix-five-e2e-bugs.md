@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T00:00:51.107Z
-Next ids: c7 D1 R1 S1
+Updated: 2026-12-23T00:13:12.099Z
+Next ids: c7 D2 R1 S1
 
 ## Goal
 
@@ -25,6 +25,8 @@ Not started.
 Run interphase:bug in the standard lane on the five defects, then pipeline setup and pipeline drive start.
 
 ## Decisions in force
+
+- D1 hand-off: build the five fixes from the brief in the standard lane: Build all five from the brief, unattended, on the user's request "Fix all five". The user alone merges the pull requests.
 
 ## Open risks
 
