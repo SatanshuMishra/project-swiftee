@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T20:36:39.339Z
-Next ids: c6 D12 R3 S2
+Updated: 2026-12-23T20:36:39.664Z
+Next ids: c6 D13 R3 S2
 
 ## Goal
 
@@ -36,6 +36,7 @@ The drive entered review and runs it next.
 - D9 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 - D10 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 - D11 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
+- D12 lead: validate feature-lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
