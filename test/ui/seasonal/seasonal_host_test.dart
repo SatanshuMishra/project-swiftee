@@ -675,6 +675,30 @@ class _WordsOnTheGround extends StatelessWidget {
   );
 }
 
+class _FieldOnTheGround extends StatelessWidget {
+  const _FieldOnTheGround();
+
+  static const field = Rect.fromLTWH(40, 535, 600, 28);
+  static const title = 'Title';
+  static const titleBox = Rect.fromLTWH(40, 505, 600, 28);
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fromRect(
+        rect: titleBox,
+        child: const Text(title, style: TextStyle(fontSize: 14)),
+      ),
+      Positioned.fromRect(
+        rect: field,
+        child: const TextField(
+          decoration: InputDecoration.collapsed(hintText: ''),
+        ),
+      ),
+    ],
+  );
+}
+
 bool _sameColour(int a, int b, {int within = 6}) {
   for (final shift in const [16, 8, 0]) {
     if ((((a >> shift) & 0xFF) - ((b >> shift) & 0xFF)).abs() > within) {
@@ -2058,6 +2082,41 @@ void main() {
         reason: 'the ground is missing beside the words ($name)',
       );
     }
+  });
+
+  testWidgets('the settled snow makes way for letters, not for empty boxes', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(686, 571));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _FieldOnTheGround()));
+    final scene = _sceneOf(tester)!;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    Rect gapOf(Rect box) => scene.text
+        .where((words) => words.overlaps(box))
+        .fold(
+          Rect.zero,
+          (all, words) => all == Rect.zero ? words : all.expandToInclude(words),
+        );
+    expect(gapOf(_FieldOnTheGround.field), Rect.zero);
+    expect(
+      gapOf(_FieldOnTheGround.titleBox).width,
+      closeTo(_FieldOnTheGround.title.length * 14, 1),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Placeholder');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final typed = gapOf(_FieldOnTheGround.field);
+    expect(typed.left, closeTo(_FieldOnTheGround.field.left, 1));
+    expect(typed.width, inInclusiveRange(100, 300));
   });
 
   testWidgets('still snow redraws round the words of a new screen', (

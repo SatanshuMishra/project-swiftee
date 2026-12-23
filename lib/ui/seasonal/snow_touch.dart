@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -61,16 +63,47 @@ bool _scrollbarTakes(HitTestEntry entry, Offset global) {
 }
 
 List<Rect> wordsAndControls(RenderObject root, RenderBox origin) =>
-    _boxesOf(root, origin, controls: true);
+    _boxesOf(root, origin, _wordOrControl);
 
 List<Rect> wordsOf(RenderObject root, RenderBox origin) =>
-    _boxesOf(root, origin, controls: false);
+    _boxesOf(root, origin, _letters);
 
-List<Rect> _boxesOf(
-  RenderObject root,
-  RenderBox origin, {
-  required bool controls,
-}) {
+typedef _BoxesIn = List<Rect> Function(RenderBox box, bool holdsViewport);
+
+List<Rect> _wordOrControl(RenderBox box, bool holdsViewport) {
+  final control =
+      box is RenderMouseRegion && !holdsViewport && box.size.width > 0;
+  return _isWords(box) || control ? [Offset.zero & box.size] : const [];
+}
+
+List<Rect> _letters(RenderBox box, bool holdsViewport) {
+  final lines = switch (box) {
+    RenderParagraph(:final text) => box.getBoxesForSelection(
+      _all(text.toPlainText(includeSemanticsLabels: false)),
+    ),
+    RenderEditable(:final plainText) => box.getBoxesForSelection(
+      _all(plainText),
+    ),
+    _ => const <TextBox>[],
+  };
+  if (lines.isEmpty) {
+    return const [];
+  }
+  final left = lines.map((line) => line.left).reduce(min);
+  final right = lines.map((line) => line.right).reduce(max);
+  final shown = Rect.fromLTRB(
+    max(0, left),
+    0,
+    min(right, box.size.width),
+    box.size.height,
+  );
+  return shown.width > 0 ? [shown] : const [];
+}
+
+TextSelection _all(String text) =>
+    TextSelection(baseOffset: 0, extentOffset: text.length);
+
+List<Rect> _boxesOf(RenderObject root, RenderBox origin, _BoxesIn boxesIn) {
   final boxes = <Rect>[];
   bool visit(RenderObject object) {
     var holdsViewport = object is RenderAbstractViewport;
@@ -81,17 +114,12 @@ List<Rect> _boxesOf(
       }
     });
     if (object is RenderBox && object.hasSize && object.attached) {
-      final control =
-          controls &&
-          object is RenderMouseRegion &&
-          !holdsViewport &&
-          object.size.width > 0;
-      if (_isWords(object) || control) {
+      final found = boxesIn(object, holdsViewport);
+      if (found.isNotEmpty) {
         final transform = object.getTransformTo(origin);
-        boxes.insert(
-          before,
-          MatrixUtils.transformRect(transform, Offset.zero & object.size),
-        );
+        boxes.insertAll(before, [
+          for (final box in found) MatrixUtils.transformRect(transform, box),
+        ]);
       }
     }
     return holdsViewport;
