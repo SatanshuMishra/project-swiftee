@@ -1,0 +1,988 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:swiftie_quiz/domain/engine/snow/flake_field.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snow_bank.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snow_pace.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snowball.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_figures.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
+
+enum SnowTargetKind { misu, snowMisu, snowman }
+
+@immutable
+final class SnowSplat {
+  const SnowSplat({required this.x, required this.y, required this.age});
+
+  static const double radius = 44;
+  static const double opaqueFor = 1.6;
+  static const double goneAt = 3.4;
+
+  final double x;
+  final double y;
+  final double age;
+
+  double get opacity => age <= opaqueFor
+      ? 1
+      : (1 - (age - opaqueFor) / (goneAt - opaqueFor)).clamp(0.0, 1.0);
+
+  SnowSplat aged(double seconds) => SnowSplat(
+    x: x,
+    y: y + (4 + 26 * (age + seconds / 2)) * seconds,
+    age: age + seconds,
+  );
+}
+
+@immutable
+final class StandingFigure {
+  const StandingFigure({
+    required this.kind,
+    required this.figure,
+    required this.box,
+    required this.shown,
+  });
+
+  final SnowFigureKind kind;
+  final SnowFigure figure;
+  final Rect box;
+  final double shown;
+}
+
+final class _FigureSlot {
+  _FigureSlot(this.kind);
+
+  final SnowFigureKind kind;
+  SnowFigure figure = const SnowFigure();
+  Rect? place;
+  Rect? box;
+  double shown = 0;
+}
+
+@immutable
+final class _MisuThrow {
+  const _MisuThrow({required this.from, required this.to, required this.age});
+
+  static const double flight = 0.55;
+  static const double rise = 120;
+  static const double startRadius = 9;
+  static const double endRadius = 33;
+
+  final Offset from;
+  final Offset to;
+  final double age;
+
+  double get progress => (age / flight).clamp(0.0, 1.0);
+
+  Offset get at {
+    final t = progress;
+    final straight = Offset.lerp(from, to, t)!;
+    return straight.translate(0, -rise * 4 * t * (1 - t));
+  }
+
+  double get radius => startRadius + (endRadius - startRadius) * progress;
+
+  _MisuThrow aged(double seconds) =>
+      _MisuThrow(from: from, to: to, age: age + seconds);
+}
+
+final class _Notifier extends ChangeNotifier {
+  void tell() => notifyListeners();
+}
+
+Rect _windowRectOf(RenderBox box) {
+  if (!box.hasSize) {
+    return Rect.zero;
+  }
+  return Rect.fromPoints(
+    box.localToGlobal(Offset.zero),
+    box.localToGlobal(box.size.bottomRight(Offset.zero)),
+  );
+}
+
+final class SnowLedgeEdge {
+  SnowLedgeEdge({required SnowShape shape, required double cap})
+    : bank = SnowBank(shape: shape, cap: cap);
+
+  final SnowBank bank;
+  final _Notifier _changes = _Notifier();
+  SnowScene? _scene;
+  RenderBox? _render;
+  Matrix4? _toLocal;
+  double _inset = 0;
+  double _visibleFrom = 0;
+  bool _shedding = false;
+  bool _filled = false;
+  bool _pushed = false;
+  bool _disposed = false;
+
+  Listenable get changes => _changes;
+
+  Rect get box {
+    final render = _render;
+    return render == null || !render.attached
+        ? Rect.zero
+        : _windowRectOf(render);
+  }
+
+  double get inset => _inset;
+
+  double get visibleFrom => _visibleFrom;
+
+  bool get shedding => _shedding;
+
+  set shedding(bool value) {
+    if (value == _shedding) {
+      return;
+    }
+    _shedding = value;
+    if (value) {
+      _scene?._shed(this);
+    }
+  }
+
+  void fit({
+    required double width,
+    required double inset,
+    required double visibleFrom,
+  }) {
+    _inset = inset;
+    final bankWidth = max(0.0, width - 2 * inset);
+    final bankVisibleFrom = visibleFrom - inset;
+    if (bankWidth == bank.width && bankVisibleFrom == _visibleFrom) {
+      return;
+    }
+    _visibleFrom = bankVisibleFrom;
+    bank.resize(bankWidth, visibleFrom: bankVisibleFrom);
+    if (!_filled && bankWidth > 0) {
+      _filled = true;
+      if (!_shedding) {
+        bank.fill(_scene?.startShare ?? SnowScene.joiningShare);
+      }
+    }
+  }
+
+  void tell() {
+    if (!_disposed) {
+      _changes.tell();
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    _scene?.leave(this);
+    _changes.dispose();
+  }
+}
+
+final class SnowTargetSpot {
+  SnowTargetSpot({required this.kind, required this.active});
+
+  final SnowTargetKind kind;
+  bool active;
+  RenderBox? _render;
+
+  Rect get box {
+    final render = _render;
+    return render == null || !render.attached
+        ? Rect.zero
+        : _windowRectOf(render);
+  }
+}
+
+final class SnowScene {
+  SnowScene({required Random random, int natural = 150, int loose = 240})
+    : _random = random,
+      _natural = natural,
+      _capacity = natural + loose,
+      flakes = FlakeField(random: random, natural: natural, loose: loose);
+
+  static const double joiningShare = 0.62;
+  static const double stillShare = 0.85;
+  static const double groundCap = 30;
+  static const double tellEvery = 0.25;
+  static const int edgeTakesOf = 4;
+  static const int edgeTakesIn = 10;
+  static const double gatherReach = 280;
+  static const double figureFade = 0.3;
+  static const int fewestBurst = 10;
+  static const int mostBurst = 34;
+  static const double burstPiece = 17;
+  static const double moundShare = 0.35;
+
+  final Random _random;
+  final int _natural;
+  final int _capacity;
+  final FlakeField flakes;
+  final SnowBank ground = SnowBank(shape: SnowShape.ground, cap: groundCap);
+  final SnowPace pace = SnowPace();
+  final List<SnowLedgeEdge> _edges = [];
+  final List<SnowTargetSpot> _targets = [];
+  final _Notifier _air = _Notifier();
+  final _Notifier _groundChanges = _Notifier();
+  final _Notifier _look = _Notifier();
+  final _Notifier _figuresChanged = _Notifier();
+  final List<_FigureSlot> _figures = [];
+  List<Snowball> _balls = const [];
+  List<_MisuThrow> _misuThrows = const [];
+  List<SnowSplat> _splats = const [];
+  SnowballGrip? _grip;
+  Offset? _gripAt;
+  void Function(SnowTargetKind kind, Snowball ball)? onHit;
+  final Float32List _rounding = Float32List(2);
+
+  Size _size = Size.zero;
+  RenderBox? origin;
+  Color _era = SnowPalette.neutralEra;
+  double _strength = 1;
+  double startShare = joiningShare;
+  double _tellClock = 0;
+  bool _groundFilled = false;
+  bool _groundPushed = false;
+  int _steps = 0;
+  int _cursor = 0;
+  bool _disposed = false;
+
+  Random get random => _random;
+
+  int get naturalCount => _natural;
+
+  List<Rect> words = const [];
+
+  Size get size => _size;
+
+  int get steps => _steps;
+
+  List<SnowLedgeEdge> get ledges => List.unmodifiable(_edges);
+
+  List<SnowTargetSpot> get targets => List.unmodifiable(_targets);
+
+  Listenable get air => _air;
+
+  Listenable get groundChanges => _groundChanges;
+
+  Listenable get look => _look;
+
+  Listenable get figuresChanged => _figuresChanged;
+
+  SnowballGrip? get grip => _grip;
+
+  Offset? get gripAt => _gripAt;
+
+  List<Snowball> get balls => List.unmodifiable([
+    ..._balls,
+    for (final thrown in _misuThrows)
+      Snowball(
+        x: thrown.at.dx,
+        y: thrown.at.dy,
+        vx: 0,
+        vy: 0,
+        radius: thrown.radius,
+      ),
+  ]);
+
+  List<Snowball> get playerBalls => _balls;
+
+  int get misuBalls => _misuThrows.length;
+
+  List<SnowSplat> get splats => _splats;
+
+  List<StandingFigure> get figures => List.unmodifiable([
+    for (final slot in _figures)
+      if (slot.box case final box?)
+        StandingFigure(
+          kind: slot.kind,
+          figure: slot.figure,
+          box: box,
+          shown: slot.shown,
+        ),
+  ]);
+
+  bool get figuresMoving => _figures.any(
+    (slot) => slot.figure.moving || slot.place != slot.box || slot.shown < 1,
+  );
+
+  bool get busy =>
+      _grip != null ||
+      _balls.isNotEmpty ||
+      _misuThrows.isNotEmpty ||
+      _splats.isNotEmpty ||
+      figuresMoving;
+
+  void splatAt(double x, double y) {
+    _splats = List.unmodifiable([..._splats, SnowSplat(x: x, y: y, age: 0)]);
+    _air.tell();
+  }
+
+  void misuThrow({required Offset from, required Offset to}) {
+    _misuThrows = List.unmodifiable([
+      ..._misuThrows,
+      _MisuThrow(from: from, to: to, age: 0),
+    ]);
+    _air.tell();
+  }
+
+  void clearMisuSnow() {
+    _misuThrows = const [];
+    _splats = const [];
+    _air.tell();
+  }
+
+  void placeFigure(SnowFigureKind kind, Rect? place, {bool now = false}) {
+    final slot = _slotOf(kind);
+    if (!now && slot.place == place) {
+      return;
+    }
+    slot.place = place;
+    if (now) {
+      slot.box = place;
+      slot.shown = place == null ? 0 : 1;
+    }
+    _figuresChanged.tell();
+  }
+
+  void removeFigures() {
+    if (_figures.isEmpty) {
+      return;
+    }
+    _figures.clear();
+    _figuresChanged.tell();
+  }
+
+  void strikeFigure(SnowFigureKind kind, double vx) {
+    final slot = _slotOf(kind);
+    slot.figure = slot.figure.struck(vx);
+    _figuresChanged.tell();
+  }
+
+  void nudgeFigures(double dx) {
+    for (final slot in _figures) {
+      slot.figure = slot.figure.nudged(dx);
+    }
+    _figuresChanged.tell();
+  }
+
+  void startGrip(Offset at) {
+    _grip = const SnowballGrip();
+    _gripAt = at;
+    _air.tell();
+  }
+
+  void holdGrip(Offset at, double seconds) {
+    final grip = _grip;
+    if (grip == null) {
+      return;
+    }
+    _gripAt = at;
+    final scooped = grip.gathering
+        ? flakes.gather(
+            x: at.dx,
+            y: at.dy,
+            reach: gatherReach,
+            radius: grip.radius,
+            seconds: seconds,
+          )
+        : 0.0;
+    _grip = grip.hold(seconds, scooped: scooped / burstPiece);
+  }
+
+  Snowball? releaseGrip({
+    required Offset at,
+    required Offset velocity,
+    List<SnowTarget> targets = const [],
+  }) {
+    final grip = _grip;
+    _grip = null;
+    _gripAt = null;
+    if (grip == null) {
+      return null;
+    }
+    final ball = grip.release(
+      x: at.dx,
+      y: at.dy,
+      vx: velocity.dx,
+      vy: velocity.dy,
+      targets: targets,
+    );
+    if (ball == null) {
+      if (grip.gathering) {
+        _burst(at, grip.radius, Offset.zero);
+      }
+    } else {
+      _balls = List.unmodifiable([..._balls, ball]);
+    }
+    _air.tell();
+    return ball;
+  }
+
+  void dropGrip() {
+    final grip = _grip;
+    final at = _gripAt;
+    _grip = null;
+    _gripAt = null;
+    if (grip != null && at != null && grip.gathering) {
+      _burst(at, grip.radius, Offset.zero);
+    }
+    _air.tell();
+  }
+
+  List<SnowTarget> activeTargets() => [
+    for (final spot in _targets)
+      if (spot.active && spot._render != null)
+        () {
+          final box = sceneRectOf(spot.box);
+          return SnowTarget(
+            id: spot.kind.name,
+            left: box.left,
+            top: box.top,
+            width: box.width,
+            height: box.height,
+          );
+        }(),
+  ];
+
+  Rect sceneRectOf(Rect window) {
+    final origin = this.origin;
+    if (origin == null || !origin.attached) {
+      return window;
+    }
+    return Rect.fromPoints(
+      origin.globalToLocal(window.topLeft),
+      origin.globalToLocal(window.bottomRight),
+    );
+  }
+
+  Color get era => _era;
+
+  set era(Color value) {
+    if (value == _era) {
+      return;
+    }
+    _era = value;
+    _look.tell();
+  }
+
+  double get strength => _strength;
+
+  set strength(double value) {
+    if (!value.isFinite || value < 0) {
+      throw ArgumentError.value(value, 'strength', 'must be 0 or more');
+    }
+    _strength = value;
+  }
+
+  void resize(Size size) {
+    if (!size.width.isFinite ||
+        !size.height.isFinite ||
+        size.width < 0 ||
+        size.height < 0) {
+      throw ArgumentError.value(size, 'size', 'must be a finite size');
+    }
+    if (size == _size) {
+      return;
+    }
+    _size = size;
+    flakes.resize(size.width, size.height);
+    ground.resize(size.width);
+    if (!_groundFilled && size.width > 0) {
+      _groundFilled = true;
+      ground.fill(startShare * _strength);
+    }
+    _groundChanges.tell();
+    _air.tell();
+  }
+
+  void join(SnowLedgeEdge edge, RenderBox render) {
+    edge._scene = this;
+    edge._render = render;
+    if (!_edges.contains(edge)) {
+      _edges.add(edge);
+    }
+  }
+
+  void leave(SnowLedgeEdge edge) {
+    _edges.remove(edge);
+    if (identical(edge._scene, this)) {
+      edge._render = null;
+      edge._toLocal = null;
+    }
+  }
+
+  void joinTarget(SnowTargetSpot spot, RenderBox render) {
+    spot._render = render;
+    if (!_targets.contains(spot)) {
+      _targets.add(spot);
+    }
+  }
+
+  void leaveTarget(SnowTargetSpot spot) {
+    _targets.remove(spot);
+    spot._render = null;
+  }
+
+  void step(double seconds) {
+    if (!seconds.isFinite || seconds < 0) {
+      throw ArgumentError.value(seconds, 'seconds', 'must be 0 or more');
+    }
+    _steps++;
+    for (final edge in _edges) {
+      edge._toLocal = _toLocalOf(edge);
+    }
+    _cursor = 0;
+    flakes.step(seconds, land: _land);
+    ground.settle(seconds, strength: _strength);
+    for (final edge in _edges) {
+      edge.bank.settle(seconds, strength: _strength);
+    }
+    _stepBalls(seconds);
+    _stepFigures(seconds);
+    _tellClock += seconds;
+    final quarter = _tellClock >= tellEvery;
+    if (quarter) {
+      _tellClock = 0;
+    }
+    if (quarter || _groundPushed) {
+      _groundPushed = false;
+      _groundChanges.tell();
+    }
+    for (final edge in _edges.toList()) {
+      if (quarter || edge._pushed) {
+        edge._pushed = false;
+        edge.tell();
+      }
+    }
+    _air.tell();
+  }
+
+  void tellAll() {
+    _groundChanges.tell();
+    for (final edge in _edges.toList()) {
+      edge.tell();
+    }
+    _air.tell();
+  }
+
+  void fillAll(double share) {
+    ground.fill(share * _strength);
+    for (final edge in _edges) {
+      if (!edge._shedding) {
+        edge.bank.fill(share * _strength);
+      }
+    }
+    tellAll();
+  }
+
+  void brush({
+    required Offset from,
+    required Offset to,
+    required double seconds,
+  }) {
+    final groundLoose = ground.brush(
+      fromX: from.dx,
+      fromY: from.dy - _size.height,
+      toX: to.dx,
+      toY: to.dy - _size.height,
+      seconds: seconds,
+    );
+    _tossBack(
+      ground,
+      groundLoose,
+      (point) => Offset(point.dx, point.dy + _size.height),
+      Offset(to.dx - from.dx, to.dy - from.dy) / max(seconds, 1 / 120),
+    );
+    _groundPushed = true;
+    for (final edge in _edges.toList()) {
+      final toLocal = _toLocalOf(edge);
+      if (toLocal == null || edge.bank.width <= 0) {
+        continue;
+      }
+      final a = MatrixUtils.transformPoint(toLocal, from);
+      final b = MatrixUtils.transformPoint(toLocal, to);
+      final loose = edge.bank.brush(
+        fromX: a.dx - edge._inset,
+        fromY: a.dy,
+        toX: b.dx - edge._inset,
+        toY: b.dy,
+        seconds: seconds,
+      );
+      final toScene = _toSceneOf(edge);
+      if (loose.isNotEmpty && toScene != null) {
+        _tossBack(
+          edge.bank,
+          loose,
+          (point) => MatrixUtils.transformPoint(
+            toScene,
+            Offset(point.dx + edge._inset, point.dy),
+          ),
+          Offset(to.dx - from.dx, to.dy - from.dy) / max(seconds, 1 / 120),
+        );
+      }
+      edge._pushed = true;
+    }
+  }
+
+  void carry(Offset move) {
+    flakes.carry(move.dx, move.dy);
+    _tossBack(
+      ground,
+      ground.slosh(move.dx),
+      (point) => Offset(point.dx, point.dy + _size.height),
+      Offset(-move.dx * 4, -60),
+    );
+    _groundPushed = true;
+    for (final edge in _edges.toList()) {
+      final toScene = _toSceneOf(edge);
+      final loose = edge.bank.slosh(move.dx);
+      if (toScene != null) {
+        _tossBack(
+          edge.bank,
+          loose,
+          (point) => MatrixUtils.transformPoint(
+            toScene,
+            Offset(point.dx + edge._inset, point.dy),
+          ),
+          Offset(-move.dx * 4, -60),
+        );
+      }
+      edge._pushed = true;
+    }
+  }
+
+  void shake(double share) {
+    flakes.swirl();
+    _tossBack(
+      ground,
+      ground.shed(share),
+      (point) => Offset(point.dx, point.dy + _size.height),
+      null,
+    );
+    _groundPushed = true;
+    for (final edge in _edges.toList()) {
+      final toScene = _toSceneOf(edge);
+      final loose = edge.bank.shed(share);
+      if (toScene != null) {
+        _tossBack(
+          edge.bank,
+          loose,
+          (point) => MatrixUtils.transformPoint(
+            toScene,
+            Offset(point.dx + edge._inset, point.dy),
+          ),
+          null,
+        );
+      }
+      edge._pushed = true;
+    }
+  }
+
+  double toss({
+    required Offset at,
+    required Offset velocity,
+    required double amount,
+  }) => flakes.toss(
+    x: at.dx,
+    y: at.dy,
+    vx: velocity.dx,
+    vy: velocity.dy,
+    amount: amount,
+  );
+
+  Matrix4? toLocalOf(RenderBox render) => _invert(_transformOf(render));
+
+  Matrix4? toSceneOf(RenderBox render) => _transformOf(render);
+
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
+    for (final edge in _edges.toList()) {
+      leave(edge);
+    }
+    _targets.clear();
+    _figures.clear();
+    _air.dispose();
+    _groundChanges.dispose();
+    _look.dispose();
+    _figuresChanged.dispose();
+  }
+
+  _FigureSlot _slotOf(SnowFigureKind kind) {
+    for (final slot in _figures) {
+      if (slot.kind == kind) {
+        return slot;
+      }
+    }
+    final slot = _FigureSlot(kind);
+    _figures.add(slot);
+    return slot;
+  }
+
+  void _stepFigures(double seconds) {
+    var changed = false;
+    for (final slot in _figures) {
+      final before = slot.figure;
+      if (before.moving) {
+        slot.figure = before.step(seconds);
+        changed = true;
+      }
+      if (slot.place != slot.box) {
+        if (slot.box == null) {
+          slot.box = slot.place;
+          slot.shown = 0;
+        } else {
+          slot.shown = max(0, slot.shown - seconds / figureFade);
+          if (slot.shown == 0) {
+            slot.box = slot.place;
+          }
+        }
+        changed = true;
+      } else if (slot.box != null && slot.shown < 1) {
+        slot.shown = min(1, slot.shown + seconds / figureFade);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _figuresChanged.tell();
+    }
+  }
+
+  void _stepBalls(double seconds) {
+    if (_splats.isNotEmpty) {
+      _splats = List.unmodifiable([
+        for (final splat in _splats)
+          if (splat.age + seconds < SnowSplat.goneAt) splat.aged(seconds),
+      ]);
+    }
+    if (_misuThrows.isNotEmpty) {
+      final flying = <_MisuThrow>[];
+      for (final thrown in _misuThrows) {
+        final next = thrown.aged(seconds);
+        if (next.progress >= 1) {
+          splatAt(next.to.dx, next.to.dy);
+        } else {
+          flying.add(next);
+        }
+      }
+      _misuThrows = List.unmodifiable(flying);
+    }
+    if (_balls.isEmpty) {
+      return;
+    }
+    final targets = activeTargets();
+    final flying = <Snowball>[];
+    for (final ball in _balls) {
+      final next = ball.step(seconds);
+      final at = Offset(next.x, next.y);
+      SnowTarget? struck;
+      for (final target in targets) {
+        if (next.hits(target)) {
+          struck = target;
+          break;
+        }
+      }
+      if (struck != null) {
+        final kind = SnowTargetKind.values.byName(struck.id);
+        _burst(at, next.radius, Offset(next.vx * 0.2, -80));
+        switch (kind) {
+          case SnowTargetKind.snowman:
+            strikeFigure(SnowFigureKind.snowman, next.vx);
+          case SnowTargetKind.snowMisu:
+            strikeFigure(SnowFigureKind.snowMisu, next.vx);
+          case SnowTargetKind.misu:
+            break;
+        }
+        onHit?.call(kind, next);
+        continue;
+      }
+      final groundY =
+          _size.height - ground.depthAt(next.x.clamp(0, ground.width));
+      if (next.y + next.radius >= groundY) {
+        final amount = _burstAmount(next.radius);
+        ground.add(next.x.clamp(0, ground.width), amount * moundShare);
+        _groundPushed = true;
+        _burst(
+          Offset(next.x, groundY - 2),
+          next.radius,
+          Offset(next.vx * 0.15, -120),
+          share: 1 - moundShare,
+        );
+        continue;
+      }
+      if (next.x < 0 || next.x > _size.width) {
+        _burst(at, next.radius, Offset(-next.vx * 0.2, -60));
+        continue;
+      }
+      flying.add(next);
+    }
+    _balls = List.unmodifiable(flying);
+  }
+
+  double _burstAmount(double radius) =>
+      (radius * 1.4).round().clamp(fewestBurst, mostBurst) * burstPiece;
+
+  void _burst(Offset at, double radius, Offset velocity, {double share = 1}) {
+    final amount = _burstAmount(radius) * share;
+    final left = toss(at: at, velocity: velocity, amount: amount);
+    if (left > 0 && ground.width > 0) {
+      ground.add(at.dx.clamp(0, ground.width), left);
+    }
+  }
+
+  void _shed(SnowLedgeEdge edge) {
+    final toScene = _toSceneOf(edge);
+    final loose = edge.bank.shed(1);
+    edge._pushed = true;
+    if (toScene == null || loose.isEmpty) {
+      return;
+    }
+    final middle = Offset(
+      edge.bank.width / 2 + edge._inset,
+      edge.bank.width / 2,
+    );
+    for (final piece in loose) {
+      final local = Offset(piece.x + edge._inset, piece.y);
+      final at = MatrixUtils.transformPoint(toScene, local);
+      final fromMiddle = local - middle;
+      final velocity = Offset(-fromMiddle.dy, fromMiddle.dx) * 2.2;
+      final left = toss(at: at, velocity: velocity, amount: piece.amount);
+      if (left > 0) {
+        edge.bank.add(piece.x, left);
+      }
+    }
+  }
+
+  void _tossBack(
+    SnowBank bank,
+    List<LooseSnow> loose,
+    Offset Function(Offset local) toScene,
+    Offset? velocity,
+  ) {
+    for (final piece in loose) {
+      final at = toScene(Offset(piece.x, piece.y));
+      final kick =
+          velocity ??
+          Offset(
+            (_random.nextDouble() * 2 - 1) * 160,
+            -120 - _random.nextDouble() * 220,
+          );
+      final left = toss(
+        at: at,
+        velocity: Offset(kick.dx * 0.6, min(kick.dy * 0.6, -40)),
+        amount: piece.amount,
+      );
+      if (left > 0) {
+        bank.add(piece.x.clamp(0, bank.width), left);
+      }
+    }
+  }
+
+  Matrix4? _transformOf(RenderBox render) {
+    if (!render.attached || !render.hasSize) {
+      return null;
+    }
+    final origin = this.origin;
+    final target = origin != null && origin.attached ? origin : null;
+    return render.getTransformTo(target);
+  }
+
+  Matrix4? _toSceneOf(SnowLedgeEdge edge) {
+    final render = edge._render;
+    return render == null ? null : _transformOf(render);
+  }
+
+  Matrix4? _toLocalOf(SnowLedgeEdge edge) {
+    final render = edge._render;
+    return render == null ? null : toLocalOf(render);
+  }
+
+  static Matrix4? _invert(Matrix4? transform) {
+    if (transform == null) {
+      return null;
+    }
+    final flat = PointerEvent.removePerspectiveTransform(transform);
+    final determinant = flat.determinant();
+    if (!determinant.isFinite || determinant.abs() < 1e-6) {
+      return null;
+    }
+    return Matrix4.tryInvert(flat);
+  }
+
+  int _indexOf(double x, double y) {
+    _rounding[0] = x;
+    _rounding[1] = y;
+    final rx = _rounding[0];
+    final ry = _rounding[1];
+    final xs = flakes.x;
+    final ys = flakes.y;
+    for (var i = _cursor; i < _capacity; i++) {
+      if (xs[i] == rx && ys[i] == ry) {
+        _cursor = i + 1;
+        return i;
+      }
+    }
+    for (var i = 0; i < _cursor && i < _capacity; i++) {
+      if (xs[i] == rx && ys[i] == ry) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  bool _land(double x, double fromY, double toY, double amount) {
+    final index = _indexOf(x, toY);
+    final loose = index >= _natural;
+    final edgesTake =
+        loose || (index >= 0 && index % edgeTakesIn < edgeTakesOf);
+    if (edgesTake) {
+      for (final edge in _edges) {
+        if (_lands(edge, x, fromY, toY, amount)) {
+          return true;
+        }
+      }
+    }
+    if (x < 0 || x > ground.width) {
+      return false;
+    }
+    final surface = -ground.depthAt(x);
+    final from = fromY - _size.height;
+    final to = toY - _size.height;
+    if (from <= surface && to >= surface) {
+      ground.add(x, amount);
+      return true;
+    }
+    return false;
+  }
+
+  bool _lands(
+    SnowLedgeEdge edge,
+    double x,
+    double fromY,
+    double toY,
+    double amount,
+  ) {
+    final toLocal = edge._toLocal;
+    final bank = edge.bank;
+    if (toLocal == null || edge._shedding || bank.width <= 0) {
+      return false;
+    }
+    final a = MatrixUtils.transformPoint(toLocal, Offset(x, fromY));
+    final b = MatrixUtils.transformPoint(toLocal, Offset(x, toY));
+    final ax = a.dx - edge._inset;
+    final bx = b.dx - edge._inset;
+    final leftEnd = max(0.0, edge._visibleFrom);
+    if (bx < leftEnd || bx > bank.width || ax < leftEnd || ax > bank.width) {
+      return false;
+    }
+    if (b.dy <= a.dy) {
+      return false;
+    }
+    final surfaceA = bank.edgeAt(ax) - bank.depthAt(ax);
+    final surfaceB = bank.edgeAt(bx) - bank.depthAt(bx);
+    if (a.dy > surfaceA || b.dy < surfaceB) {
+      return false;
+    }
+    bank.add(bx, amount);
+    return true;
+  }
+}

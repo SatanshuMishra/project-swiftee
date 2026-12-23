@@ -42,8 +42,8 @@ flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 | I want to...                    | Look at... |
 |---------------------------------|------------|
 | Change what Misu says or when he drops by | lib/domain/engine/misu_lines.dart + lib/state/misu_controller.dart + lib/state/attention_controller.dart (fed by lib/app/attention_listener.dart) + docs/decisions/2026-10-07-misu-lines.md |
-| Add an achievement              | lib/domain/engine/achievements.dart + achievementConditionMet in lib/state/achievements_controller.dart:31 |
-| Add a game phase/screen         | GamePhase in lib/domain/models/game_types.dart:3 + phase switch in lib/app/app.dart:175 + new widget in lib/ui/screens/ |
+| Add an achievement              | lib/domain/engine/achievements.dart + achievementConditionMet in lib/state/achievements_controller.dart:30 |
+| Add a game phase/screen         | GamePhase in lib/domain/models/game_types.dart:4 + phase switch in lib/app/app.dart:257 + its snow figures in lib/app/app.dart:274 + new widget in lib/ui/screens/ |
 | Change save format              | bump currentSaveVersion in lib/data/save/migrations.dart:5 and defaultProgress in lib/domain/models/progress.dart:9 + a migration step in migrations.dart |
 | Fix smart-clip behaviour        | lib/domain/engine/clip_selector.dart + lib/data/lyrics/danger_zones.dart |
 | Change how songs and lyrics avoid repeating | lib/domain/engine/play_order.dart + lib/state/play_history_controller.dart + docs/decisions/2026-10-06-repetition.md |
@@ -55,6 +55,8 @@ flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 | Change how album covers load, ship or are kept | lib/data/covers/ + lib/ui/kit/cover_picture.dart + lib/state/covers.dart + tool/catalog/bundle_covers.dart + docs/decisions/2026-10-07-bundled-covers.md |
 | Change the updater              | lib/services/updater/ (protocol) + lib/state/updater_controller.dart (schedule and states) |
 | Change the Windows installer    | installer/windows/swiftie-quiz.nsi + test/installer/nsis_script_test.dart + docs/decisions/2026-10-06-windows-update-exit.md |
+| Change the seasonal effects or add a season | lib/domain/engine/season.dart + lib/domain/engine/snow/ + lib/state/season_controller.dart + lib/ui/seasonal/ + docs/decisions/2026-12-23-seasonal-effects.md |
+| Make a new edge carry snow      | wrap the widget in SnowLedge from lib/ui/seasonal/snow_ledge.dart |
 | Change CI or the release flow   | .github/workflows/ + tool/release/ + docs/decisions/2026-10-04-ci-hardening.md + docs/decisions/2026-10-05-release-streamlining.md; required check is the `CI OK` job name |
 
 ## Preferred skills (project-scoped)

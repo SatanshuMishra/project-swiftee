@@ -1,0 +1,1297 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swiftie_quiz/app/attention_listener.dart';
+import 'package:swiftie_quiz/domain/engine/season.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snow_bank.dart';
+import 'package:swiftie_quiz/services/window/window_bounds.dart';
+import 'package:swiftie_quiz/state/attention_controller.dart';
+import 'package:swiftie_quiz/state/audio_controller.dart';
+import 'package:swiftie_quiz/state/providers.dart';
+import 'package:swiftie_quiz/state/season_controller.dart';
+import 'package:swiftie_quiz/ui/kit/swiftie_modal.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_host.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_scope.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_figures.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_scene.dart';
+import 'package:swiftie_quiz/ui/theme/app_theme.dart';
+
+const _window = Key('window');
+const _screen = Key('screen');
+const _backdrop = Color(0xFF4A4A4A);
+const _winter = Season(event: SeasonalEvent.winter, strength: 1);
+const _tick = Duration(milliseconds: 33);
+
+typedef _Picture = ({Uint8List pixels, int width});
+
+final class _Weather extends SeasonController {
+  _Weather(this._start);
+
+  final Season? _start;
+
+  @override
+  Season? build() => _start;
+
+  void set(Season? season) => state = season;
+}
+
+void _sizeWindow(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+ProviderContainer _container({
+  Season? season = _winter,
+  int seed = 7,
+  List<Override> extra = const [],
+}) {
+  final container = ProviderContainer.test(
+    overrides: [
+      seasonProvider.overrideWith(() => _Weather(season)),
+      randomProvider.overrideWithValue(Random(seed)),
+      ...extra,
+    ],
+  );
+  return container;
+}
+
+void _setSeason(ProviderContainer container, Season? season) =>
+    (container.read(seasonProvider.notifier) as _Weather).set(season);
+
+Widget _app(
+  ProviderContainer container,
+  Widget screen, {
+  List<Widget> above = const [],
+  SnowFigureSize figures = SnowFigureSize.none,
+  bool invites = false,
+  ThemeData? theme,
+  double textScale = 1,
+  bool host = true,
+}) {
+  final content = KeyedSubtree(key: _screen, child: screen);
+  return UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      theme: theme ?? AppTheme.dark,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: RepaintBoundary(
+        key: _window,
+        child: Material(
+          color: _backdrop,
+          animationDuration: Duration.zero,
+          child: host
+              ? SeasonalHost(
+                  screen: content,
+                  above: above,
+                  figures: figures,
+                  invites: invites,
+                )
+              : Stack(fit: StackFit.expand, children: [content, ...above]),
+        ),
+      ),
+    ),
+  );
+}
+
+SnowScene? _sceneOf(WidgetTester tester) =>
+    SeasonalScope.of(tester.element(find.byKey(_screen)));
+
+Future<void> _snowFor(WidgetTester tester, Duration length) async {
+  final end = length.inMicroseconds;
+  for (var spent = 0; spent < end; spent += 100000) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<_Picture> _picture(WidgetTester tester) async {
+  final element = tester.element(find.byKey(_window));
+  final result = await tester.runAsync(() async {
+    final image = await captureImage(element);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final width = image.width;
+    image.dispose();
+    return (pixels: data!.buffer.asUint8List(), width: width);
+  });
+  return result!;
+}
+
+int _argbAt(_Picture picture, int x, int y) {
+  final i = (y * picture.width + x) * 4;
+  final p = picture.pixels;
+  return 0xFF000000 | (p[i] << 16) | (p[i + 1] << 8) | p[i + 2];
+}
+
+bool _near(int argb, Color color, {int within = 4}) {
+  final c = color.toARGB32();
+  for (final shift in const [16, 8, 0]) {
+    if ((((argb >> shift) & 0xFF) - ((c >> shift) & 0xFF)).abs() > within) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _nearFlake(SnowScene scene, Offset spot) {
+  final xs = scene.flakes.x;
+  final ys = scene.flakes.y;
+  final radii = scene.flakes.radius;
+  for (var i = 0; i < xs.length; i++) {
+    final reach = radii[i] * 2.9 + 2;
+    if ((xs[i] - spot.dx).abs() <= reach && (ys[i] - spot.dy).abs() <= reach) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Future<List<Offset>> _landings(
+  WidgetTester tester,
+  SnowScene scene,
+  Duration length,
+) async {
+  final landed = <Offset>[];
+  final count = scene.naturalCount;
+  var xs = Float32List.fromList(scene.flakes.x.sublist(0, count));
+  var ys = Float32List.fromList(scene.flakes.y.sublist(0, count));
+  final end = length.inMicroseconds;
+  for (var spent = 0; spent < end; spent += _tick.inMicroseconds) {
+    final before = scene.steps;
+    await tester.pump(_tick);
+    final nextXs = Float32List.fromList(scene.flakes.x.sublist(0, count));
+    final nextYs = Float32List.fromList(scene.flakes.y.sublist(0, count));
+    if (scene.steps == before + 1) {
+      for (var i = 0; i < count; i++) {
+        if (nextYs[i] < ys[i] - 60) {
+          landed.add(Offset(xs[i], ys[i]));
+        }
+      }
+    }
+    xs = nextXs;
+    ys = nextYs;
+  }
+  return landed;
+}
+
+bool _onGround(SnowScene scene, Offset spot) =>
+    spot.dy >= scene.size.height - SnowScene.groundCap * 1.25 - 8;
+
+bool _onBox(Rect box, Offset spot, {double cap = 9}) =>
+    spot.dx >= box.left - 2 &&
+    spot.dx <= box.right + 2 &&
+    spot.dy >= box.top - cap * 1.25 - 8 &&
+    spot.dy <= box.top + 8;
+
+class _TwoLedges extends StatelessWidget {
+  const _TwoLedges();
+
+  static const first = Rect.fromLTWH(120, 220, 260, 70);
+  static const second = Rect.fromLTWH(600, 330, 240, 70);
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      for (final rect in const [first, second])
+        Positioned.fromRect(
+          rect: rect,
+          child: const SnowLedge(
+            shape: SnowShape.flat,
+            cap: 9,
+            child: ColoredBox(color: Color(0xFF2E3A59)),
+          ),
+        ),
+    ],
+  );
+}
+
+class _OneLedge extends StatelessWidget {
+  const _OneLedge();
+
+  static const rect = Rect.fromLTWH(300, 520, 360, 60);
+  static const ledgeKey = Key('one ledge');
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fromRect(
+        rect: rect,
+        child: const SnowLedge(
+          key: ledgeKey,
+          shape: SnowShape.flat,
+          cap: 9,
+          child: ColoredBox(color: Color(0xFF2E3A59)),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Scrolling extends StatelessWidget {
+  const _Scrolling({required this.controller, required this.left});
+
+  static const boxKey = Key('scrolling box');
+  static const top = 300.0;
+
+  final ScrollController controller;
+  final double left;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width * 0.4;
+    return Stack(
+      children: [
+        AnimatedPositioned(
+          duration: const Duration(milliseconds: 300),
+          left: left,
+          top: 40,
+          width: width,
+          height: 520,
+          child: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: top),
+                SnowLedge(
+                  shape: SnowShape.flat,
+                  cap: 9,
+                  child: Container(
+                    key: boxKey,
+                    padding: const EdgeInsets.all(12),
+                    color: const Color(0xFF2E3A59),
+                    child: const Text('Placeholder words'),
+                  ),
+                ),
+                const SizedBox(height: 900),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _expectSnowOnTheBox(
+  WidgetTester tester, {
+  required Color cap,
+  required Color otherCap,
+  required String after,
+}) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  final scene = _sceneOf(tester)!;
+  final box = tester.getRect(find.byKey(_Scrolling.boxKey));
+  final edge = scene.ledges.single;
+  expect((edge.box.top - box.top).abs(), lessThanOrEqualTo(1), reason: after);
+  expect((edge.box.left - box.left).abs(), lessThanOrEqualTo(1), reason: after);
+  expect(
+    (edge.box.right - box.right).abs(),
+    lessThanOrEqualTo(1),
+    reason: after,
+  );
+  final bank = edge.bank;
+  expect(bank.width, closeTo(box.width - 2 * edge.inset, 1), reason: after);
+  double lowestNear(double x) {
+    var lowest = double.infinity;
+    for (var dx = -6.0; dx <= 6; dx += 1) {
+      final at = x + dx - box.left - edge.inset;
+      lowest = min(lowest, at < 0 || at > bank.width ? 0 : bank.depthAt(at));
+    }
+    return lowest;
+  }
+
+  final thirds = [
+    for (final share in const [1 / 6, 1 / 2, 5 / 6])
+      [
+        for (var dx = -box.width / 6; dx < box.width / 6; dx += 2)
+          bank.depthAt(
+            (bank.width * share + dx).clamp(0, bank.width).toDouble(),
+          ),
+      ].reduce(max),
+  ];
+  expect(
+    thirds.every((deepest) => deepest >= 1.5),
+    isTrue,
+    reason: 'snow does not reach across the box $after: $thirds',
+  );
+  final picture = await _picture(tester);
+  final top = box.top.round();
+  final bare = <int>[];
+  var themed = 0;
+  var otherThemed = 0;
+  for (var x = (box.left + 8).ceil(); x < box.right - 8; x++) {
+    var snowy = false;
+    for (var y = top - 12; y < top; y++) {
+      final argb = _argbAt(picture, x, y);
+      snowy = snowy || !_near(argb, _backdrop, within: 30);
+      if (_near(argb, cap, within: 6)) {
+        themed++;
+      }
+      if (_near(argb, otherCap, within: 6)) {
+        otherThemed++;
+      }
+    }
+    if (!snowy && lowestNear(x + 0.5) >= 1.5) {
+      bare.add(x);
+    }
+  }
+  expect(bare, isEmpty, reason: 'no snow on the box top at $bare $after');
+  expect(themed, greaterThan(20), reason: 'snow not in the theme $after');
+  expect(otherThemed, 0, reason: 'snow in the other theme $after');
+  final landed = await _landings(tester, scene, const Duration(seconds: 6));
+  final rect = tester.getRect(find.byKey(_Scrolling.boxKey));
+  expect(
+    landed.where((spot) => _onBox(rect, spot)),
+    isNotEmpty,
+    reason: 'no flake landed on the box $after',
+  );
+}
+
+class _Shown extends StatelessWidget {
+  const _Shown(this.screen);
+
+  final ValueNotifier<Widget> screen;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Widget>(
+    valueListenable: screen,
+    builder: (context, shown, _) => shown,
+  );
+}
+
+class _Places extends StatelessWidget {
+  const _Places({this.dialog = false});
+
+  static const empty = Offset(820, 140);
+  static const words = Rect.fromLTWH(100, 100, 220, 30);
+  static const button = Offset(160, 220);
+  static const field = Rect.fromLTWH(100, 300, 240, 56);
+  static const ledge = Rect.fromLTWH(520, 420, 240, 60);
+  static const question = Key('question');
+
+  final bool dialog;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fromRect(rect: words, child: const Text('Placeholder words')),
+      Positioned(
+        left: button.dx - 60,
+        top: button.dy - 20,
+        width: 120,
+        height: 40,
+        child: ElevatedButton(
+          style: const ButtonStyle(
+            mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),
+          ),
+          onPressed: () {},
+          child: const Text('Press'),
+        ),
+      ),
+      Positioned.fromRect(rect: field, child: const TextField()),
+      Positioned.fromRect(
+        rect: ledge,
+        child: const SnowLedge(
+          shape: SnowShape.flat,
+          cap: 9,
+          child: ColoredBox(color: Color(0xFF2E3A59)),
+        ),
+      ),
+      if (dialog)
+        const SwiftieModal(
+          child: SizedBox(
+            key: question,
+            width: 300,
+            height: 120,
+            child: Text('Placeholder question'),
+          ),
+        ),
+    ],
+  );
+}
+
+final class _Clip extends AudioController {
+  @override
+  AudioState build() => AudioState.idle;
+
+  void sound({required bool playing}) =>
+      state = state.copyWith(playing: playing);
+}
+
+MouseCursor? get _cursor =>
+    RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+
+Future<bool> _gathersAt(
+  WidgetTester tester,
+  TestGesture mouse,
+  Offset at,
+) async {
+  final scene = _sceneOf(tester)!;
+  await mouse.moveTo(at);
+  await tester.pump();
+  await mouse.down(at);
+  for (var held = 0; held < 19; held++) {
+    await tester.pump(_tick);
+  }
+  final gathered = scene.grip?.gathering ?? false;
+  await mouse.up();
+  await tester.pump();
+  return gathered;
+}
+
+class _Busy extends StatelessWidget {
+  const _Busy({this.bottomLine = false});
+
+  final bool bottomLine;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      const Positioned(left: 40, top: 40, child: Text('Placeholder title')),
+      Positioned(
+        left: 40,
+        bottom: 30,
+        child: ElevatedButton(onPressed: () {}, child: const Text('Back')),
+      ),
+      const Positioned(right: 40, bottom: 50, child: Text('Placeholder words')),
+      Center(
+        child: ElevatedButton(onPressed: () {}, child: const Text('Start')),
+      ),
+      if (bottomLine)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 6,
+          child: Text('Placeholder words ' * 60),
+        ),
+    ],
+  );
+}
+
+List<Rect> _wordsAndButtons(WidgetTester tester) => [
+  for (final element in find.byType(RichText).evaluate())
+    tester.getRect(find.byWidget(element.widget)),
+  for (final element in find.byType(ElevatedButton).evaluate())
+    tester.getRect(find.byWidget(element.widget)),
+];
+
+List<StandingFigure> _standing(SnowScene scene) => [
+  for (final figure in scene.figures)
+    if (figure.shown > 0) figure,
+];
+
+void _expectClear(WidgetTester tester, SnowScene scene, String where) {
+  final blocked = _wordsAndButtons(tester);
+  for (final figure in _standing(scene)) {
+    expect(
+      (figure.box.bottom - scene.size.height).abs(),
+      lessThanOrEqualTo(1),
+      reason: '${figure.kind} is off the ground $where',
+    );
+    for (final rect in blocked) {
+      expect(
+        figure.box.overlaps(rect),
+        isFalse,
+        reason: '${figure.kind} at ${figure.box} touches $rect $where',
+      );
+    }
+  }
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter();
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$_count'),
+        ElevatedButton(
+          onPressed: () => setState(() => _count++),
+          child: const Text('Add'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _quietFor(WidgetTester tester, Duration length) async {
+  final end = length.inSeconds;
+  for (var spent = 0; spent < end; spent += 10) {
+    await tester.pump(Duration(seconds: min(10, end - spent)));
+  }
+}
+
+Future<void> _expectStill(
+  WidgetTester tester,
+  SnowScene scene,
+  String during,
+) async {
+  final before = scene.steps;
+  await _quietFor(tester, const Duration(seconds: 30));
+  expect(scene.steps, before, reason: 'the snow moved $during');
+  expect(
+    tester.binding.hasScheduledFrame,
+    isFalse,
+    reason: 'a frame was asked for $during',
+  );
+}
+
+Future<void> _expectMovingAgain(
+  WidgetTester tester,
+  SnowScene scene,
+  String after,
+) async {
+  final before = scene.steps;
+  await _snowFor(tester, const Duration(seconds: 1));
+  expect(
+    scene.steps,
+    greaterThan(before + 20),
+    reason: 'the snow did not go on $after',
+  );
+}
+
+const _home = Rect.fromLTWH(200, 120, 1024, 800);
+
+typedef _Snapshot = ({
+  List<double> xs,
+  List<double> ys,
+  List<double> ground,
+  List<double> ledge,
+  int loose,
+});
+
+_Snapshot _snapshot(SnowScene scene) {
+  final ledge = scene.ledges.single.bank;
+  return (
+    xs: List.of(scene.flakes.x),
+    ys: List.of(scene.flakes.y),
+    ground: [
+      for (var x = 2.0; x < scene.ground.width; x += 8) scene.ground.depthAt(x),
+    ],
+    ledge: [for (var x = 2.0; x < ledge.width; x += 8) ledge.depthAt(x)],
+    loose: scene.flakes.loose,
+  );
+}
+
+double _settled(SnowScene scene) =>
+    scene.ground.amount +
+    scene.ledges.fold(0.0, (sum, edge) => sum + edge.bank.amount);
+
+Future<_Snapshot> _windowRun(
+  WidgetTester tester,
+  List<List<Rect>> bursts,
+) async {
+  final bounds = StreamController<Rect>.broadcast();
+  addTearDown(bounds.close);
+  final container = _container(
+    extra: [windowBoundsProvider.overrideWithValue(bounds.stream)],
+  );
+  await tester.pumpWidget(_app(container, const _OneLedge()));
+  final scene = _sceneOf(tester)!;
+  await tester.pump();
+  bounds.add(_home);
+  await _snowFor(tester, const Duration(seconds: 1));
+  for (final burst in bursts) {
+    for (final rect in burst) {
+      bounds.add(rect);
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await _snowFor(tester, const Duration(seconds: 1));
+  final taken = _snapshot(scene);
+  await tester.pumpWidget(const SizedBox());
+  container.dispose();
+  return taken;
+}
+
+double _deepest(SnowBank bank, double from, double to) {
+  var deepest = 0.0;
+  for (var x = max(0.0, from); x < min(bank.width, to); x += 1) {
+    deepest = max(deepest, bank.depthAt(x));
+  }
+  return deepest;
+}
+
+double _meanDepth(SnowBank bank, double from, double to) {
+  var sum = 0.0;
+  var count = 0;
+  for (var x = max(0.0, from); x < min(bank.width, to); x += 1) {
+    sum += bank.depthAt(x);
+    count++;
+  }
+  return count == 0 ? 0 : sum / count;
+}
+
+Duration _stamp = Duration.zero;
+
+Future<void> _drag(
+  WidgetTester tester,
+  TestGesture mouse,
+  Offset from,
+  Offset to,
+  Duration length,
+) async {
+  final ticks = length.inMicroseconds ~/ _tick.inMicroseconds;
+  _stamp += const Duration(seconds: 1);
+  await mouse.moveTo(from, timeStamp: _stamp);
+  await tester.pump(_tick);
+  for (var i = 1; i <= ticks; i++) {
+    _stamp += _tick;
+    await mouse.moveTo(Offset.lerp(from, to, i / ticks)!, timeStamp: _stamp);
+    await tester.pump(_tick);
+  }
+}
+
+void main() {
+  testWidgets('snow never stays where the last screen had its edges', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _OneLedge(), host: false));
+    final plain = await _picture(tester);
+    final screen = ValueNotifier<Widget>(const _TwoLedges());
+    addTearDown(screen.dispose);
+    await tester.pumpWidget(
+      _app(
+        container,
+        ValueListenableBuilder<Widget>(
+          valueListenable: screen,
+          builder: (context, shown, _) => shown,
+        ),
+      ),
+    );
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 5));
+    expect(scene.ledges, hasLength(2));
+
+    screen.value = const _OneLedge();
+    await tester.pump();
+    await tester.pump();
+
+    expect(scene.ledges, hasLength(1));
+    final ledgeBox = tester.getRect(
+      find.descendant(
+        of: find.byKey(_OneLedge.ledgeKey),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    expect(scene.ledges.single.box, ledgeBox);
+
+    final snowy = await _picture(tester);
+    for (final old in const [_TwoLedges.first, _TwoLedges.second]) {
+      final band = Rect.fromLTRB(old.left, old.top - 16, old.right, old.bottom);
+      for (var y = band.top.toInt(); y < band.bottom; y++) {
+        for (var x = band.left.toInt(); x < band.right; x++) {
+          final spot = Offset(x + 0.5, y + 0.5);
+          if (_argbAt(snowy, x, y) != _argbAt(plain, x, y)) {
+            expect(
+              _nearFlake(scene, spot),
+              isTrue,
+              reason: 'snow at $spot where the last screen had an edge',
+            );
+          }
+        }
+      }
+    }
+
+    final landed = await _landings(tester, scene, const Duration(seconds: 20));
+    expect(landed, isNotEmpty);
+    for (final spot in landed) {
+      expect(
+        _onBox(_OneLedge.rect, spot) || _onGround(scene, spot),
+        isTrue,
+        reason: 'a flake landed at $spot, away from every edge',
+      );
+    }
+    expect(landed.where((spot) => _onBox(_OneLedge.rect, spot)), isNotEmpty);
+  });
+  testWidgets('snow follows an edge that scrolls, moves and is resized', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final darkCap = SnowPalette.of(Brightness.dark, SnowPalette.neutralEra).cap;
+    final lightCap = SnowPalette.of(
+      Brightness.light,
+      SnowPalette.neutralEra,
+    ).cap;
+    Widget shown({double left = 80, ThemeData? theme, double textScale = 1}) =>
+        _app(
+          container,
+          _Scrolling(controller: controller, left: left),
+          theme: theme,
+          textScale: textScale,
+        );
+
+    await tester.pumpWidget(shown());
+    await _snowFor(tester, const Duration(seconds: 1));
+    await _expectSnowOnTheBox(
+      tester,
+      cap: darkCap,
+      otherCap: lightCap,
+      after: 'at first',
+    );
+
+    controller.jumpTo(120);
+    await _expectSnowOnTheBox(
+      tester,
+      cap: darkCap,
+      otherCap: lightCap,
+      after: 'after scrolling',
+    );
+
+    await tester.pumpWidget(shown(left: 300));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 200));
+    await _expectSnowOnTheBox(
+      tester,
+      cap: darkCap,
+      otherCap: lightCap,
+      after: 'after moving',
+    );
+
+    for (final size in const [
+      Size(686, 571),
+      Size(1900, 1200),
+      Size(1024, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await _expectSnowOnTheBox(
+        tester,
+        cap: darkCap,
+        otherCap: lightCap,
+        after: 'at $size',
+      );
+    }
+
+    await tester.pumpWidget(shown(left: 300, theme: AppTheme.light));
+    await _expectSnowOnTheBox(
+      tester,
+      cap: lightCap,
+      otherCap: darkCap,
+      after: 'in light',
+    );
+
+    await tester.pumpWidget(
+      shown(left: 300, theme: AppTheme.light, textScale: 1.5),
+    );
+    await _expectSnowOnTheBox(
+      tester,
+      cap: lightCap,
+      otherCap: darkCap,
+      after: 'in large text',
+    );
+  });
+  testWidgets('a click through snow and a splat reaches the button under it', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    var presses = 0;
+    await tester.pumpWidget(
+      _app(
+        container,
+        Center(
+          child: ElevatedButton(
+            onPressed: () => presses++,
+            child: const Text('Press'),
+          ),
+        ),
+      ),
+    );
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 1));
+    final middle = tester.getCenter(find.byType(ElevatedButton));
+    scene.toss(at: middle, velocity: const Offset(0, -30), amount: 3);
+    scene.splatAt(middle.dx, middle.dy);
+    await tester.pump(_tick);
+    expect(scene.flakes.loose, greaterThan(0));
+    expect(scene.splats, hasLength(1));
+
+    await tester.tap(
+      find.byType(ElevatedButton),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(_tick);
+
+    expect(presses, 1);
+    expect(scene.grip, isNull);
+    expect(scene.playerBalls, isEmpty);
+  });
+
+  testWidgets('the cursor is a hand only where a ball can be gathered', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    final screen = ValueNotifier<Widget>(const _Places());
+    addTearDown(screen.dispose);
+    await tester.pumpWidget(_app(container, _Shown(screen)));
+    await _snowFor(tester, const Duration(seconds: 1));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    addTearDown(mouse.removePointer);
+    final snow = Offset(_Places.ledge.center.dx, _Places.ledge.top - 3);
+    final places = [
+      _Places.empty,
+      _Places.words.center,
+      _Places.button,
+      _Places.field.center,
+      snow,
+    ];
+    final cursors = <MouseCursor?>[];
+    for (final place in places) {
+      await mouse.moveTo(place);
+      await tester.pump();
+      await tester.pump();
+      cursors.add(_cursor);
+    }
+    expect(cursors, [
+      SystemMouseCursors.grab,
+      SystemMouseCursors.basic,
+      SystemMouseCursors.click,
+      SystemMouseCursors.text,
+      SystemMouseCursors.grab,
+    ]);
+    final gathered = [
+      for (final place in places) await _gathersAt(tester, mouse, place),
+    ];
+    expect(gathered, [true, false, false, false, true]);
+
+    await _snowFor(tester, const Duration(seconds: 2));
+    screen.value = const _Places(dialog: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await mouse.moveTo(_Places.empty + const Offset(0, 400));
+    await tester.pump();
+    await mouse.moveTo(_Places.empty);
+    await tester.pump();
+    await tester.pump();
+    expect(_cursor, isNot(SystemMouseCursors.grab));
+    expect(await _gathersAt(tester, mouse, _Places.empty), isFalse);
+  });
+
+  testWidgets(
+    'less snow falls while a clip plays and none in front of a dialog',
+    (tester) async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container(
+        extra: [audioControllerProvider.overrideWith(_Clip.new)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        _app(container, const _Places(dialog: true), host: false),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final plain = await _picture(tester);
+      final screen = ValueNotifier<Widget>(const _Places());
+      addTearDown(screen.dispose);
+      await tester.pumpWidget(_app(container, _Shown(screen)));
+      final scene = _sceneOf(tester)!;
+      await _snowFor(tester, const Duration(seconds: 1));
+      final full = scene.flakes.wanted;
+      final clip = container.read(audioControllerProvider.notifier) as _Clip;
+
+      clip.sound(playing: true);
+      await tester.pump(_tick);
+      expect(scene.flakes.wanted, (full * 0.45).round());
+
+      clip.sound(playing: false);
+      await tester.pump(_tick);
+      expect(scene.flakes.wanted, full);
+
+      scene.toss(
+        at: tester.getCenter(find.byType(SnowLedge)),
+        velocity: const Offset(0, -200),
+        amount: 4,
+      );
+      screen.value = const _Places(dialog: true);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final snowy = await _picture(tester);
+      final over = tester.getRect(find.byKey(_Places.question)).inflate(20);
+      final differing = <Offset>[];
+      for (var y = over.top.toInt(); y < over.bottom; y++) {
+        for (var x = over.left.toInt(); x < over.right; x++) {
+          if (_argbAt(snowy, x, y) != _argbAt(plain, x, y)) {
+            differing.add(Offset(x + 0.5, y + 0.5));
+          }
+        }
+      }
+      expect(differing, isEmpty);
+    },
+  );
+  testWidgets('snow figures stand clear of words and buttons', (tester) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    final screen = ValueNotifier<Widget>(const _Busy());
+    addTearDown(screen.dispose);
+    Widget shown({List<Widget> above = const []}) => _app(
+      container,
+      _Shown(screen),
+      above: above,
+      figures: SnowFigureSize.large,
+    );
+    await tester.pumpWidget(shown());
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 2));
+    _expectClear(tester, scene, 'at 1024 by 800');
+    expect(_standing(scene), isNotEmpty);
+    final snowman = _standing(scene)
+        .firstWhere((figure) => figure.kind == SnowFigureKind.snowman)
+        .box;
+
+    for (final size in const [Size(686, 571), Size(1900, 1200)]) {
+      tester.view.physicalSize = size;
+      await _snowFor(tester, const Duration(seconds: 2));
+      _expectClear(tester, scene, 'at $size');
+    }
+    tester.view.physicalSize = const Size(1024, 800);
+    await _snowFor(tester, const Duration(seconds: 2));
+
+    final bubble = Rect.fromCenter(
+      center: snowman.center,
+      width: 160,
+      height: 30,
+    );
+    await tester.pumpWidget(
+      shown(
+        above: [
+          Positioned.fromRect(
+            rect: bubble,
+            child: const Text('Placeholder bubble'),
+          ),
+        ],
+      ),
+    );
+    await _snowFor(tester, const Duration(seconds: 2));
+    _expectClear(tester, scene, 'under a bubble');
+    for (final figure in _standing(scene)) {
+      expect(figure.box.overlaps(bubble), isFalse);
+    }
+
+    await tester.pumpWidget(shown());
+    await _snowFor(tester, const Duration(seconds: 2));
+    expect(
+      _standing(scene).where(
+        (figure) =>
+            figure.kind == SnowFigureKind.snowman && figure.box == snowman,
+      ),
+      hasLength(1),
+    );
+
+    screen.value = const _Busy(bottomLine: true);
+    await _snowFor(tester, const Duration(seconds: 2));
+    expect(_standing(scene), isEmpty);
+  });
+  testWidgets('falling snow redraws at most thirty one times a second', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _OneLedge()));
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 1));
+    final before = scene.steps;
+
+    await _snowFor(tester, const Duration(seconds: 10));
+
+    expect(scene.steps - before, inInclusiveRange(270, 310));
+  });
+
+  testWidgets('the snow stops while the app is hidden or behind another', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    final screen = ValueNotifier<Widget>(const _OneLedge());
+    addTearDown(screen.dispose);
+    await tester.pumpWidget(
+      _app(container, AttentionListener(child: _Shown(screen))),
+    );
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 1));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    await _expectStill(tester, scene, 'behind another window');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    await _expectStill(tester, scene, 'while hidden');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await _expectMovingAgain(tester, scene, 'once shown');
+
+    screen.value = const Stack(
+      children: [
+        _OneLedge(),
+        SwiftieModal(child: Text('Placeholder question')),
+      ],
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await _expectStill(tester, scene, 'behind a dialog');
+    screen.value = const _OneLedge();
+    await tester.pump();
+    await _expectMovingAgain(tester, scene, 'once the dialog closed');
+
+    await _quietFor(tester, AttentionController.awayAfter);
+    await tester.pump();
+    await _expectStill(tester, scene, 'with nobody there');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(40, 40));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(60, 60));
+    await tester.pump();
+    await _expectMovingAgain(tester, scene, 'once the mouse moved');
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+  });
+
+  testWidgets('reduced motion shows one still snowy scene', (tester) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _OneLedge(), host: false));
+    final plain = await _picture(tester);
+    await tester.pumpWidget(
+      _app(container, const _OneLedge(), figures: SnowFigureSize.large),
+    );
+    final scene = _sceneOf(tester)!;
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final steps = scene.steps;
+
+    expect(scene.flakes.falling, greaterThan(0));
+    expect(scene.ground.amount, greaterThan(0));
+    expect(scene.ledges.single.bank.amount, greaterThan(0));
+    expect(scene.figures.where((figure) => figure.shown == 1), isNotEmpty);
+    final first = await _picture(tester);
+    var differing = 0;
+    for (var i = 0; i < first.pixels.length; i += 4) {
+      if (first.pixels[i] != plain.pixels[i]) {
+        differing++;
+      }
+    }
+    expect(differing, greaterThan(2000));
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    final later = await _picture(tester);
+    expect(later.pixels, first.pixels);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(800, 140));
+    addTearDown(mouse.removePointer);
+    await mouse.down(const Offset(800, 140));
+    for (var held = 0; held < 30; held++) {
+      await tester.pump(_tick);
+    }
+    expect(scene.grip, isNull);
+    await mouse.up();
+    await tester.pump(const Duration(seconds: 4));
+    expect(scene.steps, steps);
+    expect(scene.playerBalls, isEmpty);
+  });
+
+  testWidgets('the season ends without disturbing the screen', (tester) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    Future<void> addThree() async {
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byType(ElevatedButton));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await tester.pumpWidget(_app(container, const _Counter(), host: false));
+    await addThree();
+    final plain = await _picture(tester);
+
+    await tester.pumpWidget(_app(container, const _Counter()));
+    await addThree();
+    expect(find.text('3'), findsOneWidget);
+    expect(_sceneOf(tester), isNotNull);
+
+    _setSeason(container, null);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('3'), findsOneWidget);
+    expect(_sceneOf(tester), isNull);
+    expect((await _picture(tester)).pixels, plain.pixels);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    _setSeason(container, _winter);
+    await tester.pump();
+    await _snowFor(tester, const Duration(seconds: 1));
+    expect(find.text('3'), findsOneWidget);
+    expect(_sceneOf(tester), isNotNull);
+  });
+  testWidgets('a shaken window throws the snow up and it keeps falling', (
+    tester,
+  ) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final bounds = StreamController<Rect>.broadcast();
+    addTearDown(bounds.close);
+    final container = _container(
+      extra: [windowBoundsProvider.overrideWithValue(bounds.stream)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _OneLedge()));
+    final scene = _sceneOf(tester)!;
+    await tester.pump();
+    bounds.add(_home);
+    final unsteady = <int>[];
+    Future<void> tick() async {
+      await tester.pump(_tick);
+      if (scene.flakes.falling != scene.flakes.wanted) {
+        unsteady.add(scene.steps);
+      }
+    }
+
+    for (var i = 0; i < 60; i++) {
+      await tick();
+    }
+    final before = _settled(scene);
+    expect(scene.flakes.loose, 0);
+
+    for (var swing = 0; swing < 8; swing++) {
+      final direction = swing.isEven ? -1.0 : 1.0;
+      final start = swing == 0 ? 0.0 : -direction * 60;
+      for (var part = 1; part <= 4; part++) {
+        bounds.add(_home.shift(Offset(start + direction * 30 * part, 0)));
+        await tester.pump(const Duration(milliseconds: 37));
+      }
+    }
+    await tick();
+
+    expect(scene.flakes.loose, greaterThan(0));
+    final shaken = _settled(scene);
+    expect(shaken, lessThan(before));
+
+    for (var i = 0; i < 20 * 30; i++) {
+      await tick();
+    }
+    expect(unsteady, isEmpty);
+    expect(_settled(scene), greaterThan(shaken));
+  });
+
+  testWidgets('resizing or maximising is not a push', (tester) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final still = await _windowRun(tester, const [[], [], [], [], [], []]);
+    final resized = await _windowRun(tester, [
+      for (var i = 1; i <= 5; i++)
+        [
+          Rect.fromLTWH(200 - 20.0 * i, 120 - 10.0 * i, 1024 + 20.0 * i, 800),
+          Rect.fromLTWH(200 - 24.0 * i, 120 - 12.0 * i, 1024 + 24.0 * i, 812),
+        ],
+      [const Rect.fromLTWH(0, 0, 1728, 1080)],
+    ]);
+
+    expect(resized.loose, 0);
+    expect(resized.xs, still.xs);
+    expect(resized.ys, still.ys);
+    expect(resized.ground, still.ground);
+    expect(resized.ledge, still.ledge);
+  });
+
+  testWidgets('the pointer pushes the snow it passes through', (tester) async {
+    _sizeWindow(tester, const Size(1024, 800));
+    final container = _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(_app(container, const _OneLedge()));
+    final scene = _sceneOf(tester)!;
+    await _snowFor(tester, const Duration(seconds: 1));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    addTearDown(mouse.removePointer);
+
+    final height = scene.size.height;
+    final ground = scene.ground;
+    final groundBehind = _meanDepth(ground, 240, 460);
+    final groundAhead = _deepest(ground, 500, 560);
+    await _drag(
+      tester,
+      mouse,
+      Offset(200, height - 4),
+      Offset(490, height - 4),
+      const Duration(seconds: 3),
+    );
+    expect(_meanDepth(ground, 240, 460), lessThan(groundBehind));
+    expect(_deepest(ground, 490, 560), greaterThan(groundAhead));
+
+    final edge = scene.ledges.single;
+    final bank = edge.bank;
+    final left = edge.box.left + edge.inset;
+    final ledgeBehind = _meanDepth(bank, 20, 220);
+    final ledgeAhead = _deepest(bank, 250, 300);
+    await _drag(
+      tester,
+      mouse,
+      Offset(left + 4, edge.box.top - 3),
+      Offset(left + 240, edge.box.top - 3),
+      const Duration(seconds: 3),
+    );
+    expect(_meanDepth(bank, 20, 220), lessThan(ledgeBehind));
+    expect(_deepest(bank, 240, 300), greaterThan(ledgeAhead));
+
+    await mouse.moveTo(const Offset(5, 5));
+    await _snowFor(tester, const Duration(seconds: 1));
+    final total = _settled(scene) + scene.flakes.looseAmount;
+    await _drag(
+      tester,
+      mouse,
+      Offset(2, height - 4),
+      Offset(1022, height - 4),
+      const Duration(milliseconds: 300),
+    );
+    final after = _settled(scene) + scene.flakes.looseAmount;
+    expect((after - total).abs(), lessThanOrEqualTo(total / 20));
+  });
+}
