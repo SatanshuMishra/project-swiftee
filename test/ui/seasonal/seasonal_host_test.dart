@@ -626,6 +626,7 @@ Future<void> _expectNoSnowWork(
     isEmpty,
     reason: 'the snow already asked for a frame $during',
   );
+  _expectNoFrameScheduled(tester, 'as $during began');
   final fired = timers.fired;
   await tester.binding.delayed(length);
   expect(timers.fired, fired, reason: 'a snow timer fired $during');
@@ -634,6 +635,16 @@ Future<void> _expectNoSnowWork(
     _snowWaitingToDraw(tester),
     isEmpty,
     reason: 'the snow asked for a frame $during',
+  );
+  await tester.pump();
+  _expectNoFrameScheduled(tester, 'after a frame $during');
+}
+
+void _expectNoFrameScheduled(WidgetTester tester, String during) {
+  expect(
+    tester.binding.hasScheduledFrame,
+    isFalse,
+    reason: 'a frame is scheduled $during',
   );
 }
 
@@ -645,7 +656,6 @@ Future<void> _expectStill(
 ) async {
   final before = scene.steps;
   await _expectNoSnowWork(tester, timers, const Duration(seconds: 30), during);
-  await tester.pump();
   expect(scene.steps, before, reason: 'the snow moved $during');
 }
 
@@ -1219,7 +1229,6 @@ void main() {
         const Duration(seconds: 5),
         'with reduced motion',
       );
-      await tester.pump();
       expect(scene.steps, steps);
       final later = await _picture(tester);
       expect(later.pixels, first.pixels);
@@ -1240,7 +1249,6 @@ void main() {
         const Duration(seconds: 4),
         'after a press with reduced motion',
       );
-      await tester.pump();
       expect(scene.steps, steps);
       expect(scene.playerBalls, isEmpty);
     });
