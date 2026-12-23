@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:29:05.377Z
+Updated: 2026-12-23T07:45:10.863Z
 Next ids: c6 D1 R1 S2
 
 ## Goal
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The record's seams, criteria and Steps are being written. No product code is written.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The user approved the read-back; the spec, 25 criteria and 16 Steps are written and pass interphase's checks, and one spec reviewer is reading them. No product code is written.
 
 ## Next step
 
-Write the seams, criteria and Steps into docs/specs/seasonal-snow.record.json, run interphase's record checks, and hold the one read-back with the user.
+Fix what the spec reviewer reports, promote the glossary and decision record, verify the guard, then set up and start the pipeline drive.
 
 ## Decisions in force
 
@@ -37,4 +37,6 @@ Write the seams, criteria and Steps into docs/specs/seasonal-snow.record.json, r
 - Prototype sources: /private/tmp/claude-501/s/917142365395/scratchpad/winter (temporary, the page keeps a copy)
 - Flutter cost test and results: ~/Documents/DevLabs/.winter-lab-keep
 - Decisions and binding rules: docs/specs/seasonal-snow.decisions.md
+- Spec, record and items: docs/specs/seasonal-snow.md, .record.json, .items.json
+- Pictures of the approved look: docs/specs/seasonal-snow.boards/
 - User's mix: steady snow, settles, snow-Misu and snowman, Misu throws back; no lights, no frost
