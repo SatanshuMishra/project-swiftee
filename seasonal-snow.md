@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T22:23:52.762Z
+Updated: 2026-12-23T22:52:13.063Z
 Next ids: c6 D14 R3 S2
 
 ## Goal
@@ -21,7 +21,7 @@ The user accepted all nine interview recommendations; they are in the decisions 
 
 ## Next step
 
-The drive entered lead and runs it next.
+The drive entered review and runs it next.
 
 ## Decisions in force
 
