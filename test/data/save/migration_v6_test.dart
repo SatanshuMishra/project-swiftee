@@ -55,13 +55,18 @@ void main() {
     final result = migrateToLatest(input);
 
     expect(result.keys, v5Save().keys);
-    expect(result['version'], 6);
+    expect(result['version'], currentSaveVersion);
     for (final key in ['achievements', 'stats', 'updater']) {
       expect(result[key], v5Save()[key], reason: key);
     }
     final settings = result['settings']! as Map<String, Object?>;
     final before = v5Save()['settings']! as Map<String, Object?>;
-    expect(settings.keys, [...before.keys, 'saveCovers']);
+    expect(settings.keys, [
+      ...before.keys,
+      'saveCovers',
+      'seasonalEffects',
+      'seasonalHints',
+    ]);
     for (final MapEntry(:key, :value) in before.entries) {
       expect(settings[key], value, reason: key);
     }
@@ -69,7 +74,7 @@ void main() {
     expect(input, v5Save());
 
     final progress = GameProgress.fromJson(result);
-    expect(progress.version, 6);
+    expect(progress.version, currentSaveVersion);
     expect(
       progress.settings.togetherLink,
       'https://swiftie.satanshu.tech/#key',

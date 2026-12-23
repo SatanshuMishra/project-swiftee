@@ -7,7 +7,7 @@ const int _defaultMediumTimer = 30;
 const int _defaultHardTimer = 20;
 
 const GameProgress defaultProgress = GameProgress(
-  version: 6,
+  version: 7,
   achievements: {},
   stats: GameStats(
     totalCorrect: 0,
@@ -26,6 +26,8 @@ const GameProgress defaultProgress = GameProgress(
     nickname: null,
     togetherLink: null,
     saveCovers: false,
+    seasonalEffects: true,
+    seasonalHints: [],
   ),
   updater: UpdaterState(
     autoCheckEnabled: true,
@@ -221,6 +223,8 @@ final class GameSettings {
     this.nickname,
     this.togetherLink,
     this.saveCovers = false,
+    this.seasonalEffects = true,
+    this._seasonalHints = const [],
   });
 
   factory GameSettings.fromJson(Map<String, Object?> json) => GameSettings(
@@ -238,6 +242,8 @@ final class GameSettings {
     nickname: _readOptionalString(json, 'nickname'),
     togetherLink: _readOptionalString(json, 'togetherLink'),
     saveCovers: _readBoolOr(json, 'saveCovers', false),
+    seasonalEffects: _readBoolOr(json, 'seasonalEffects', true),
+    seasonalHints: _readStringListOr(json, 'seasonalHints', const []),
   );
 
   final ThemeSetting theme;
@@ -248,6 +254,10 @@ final class GameSettings {
   final String? nickname;
   final String? togetherLink;
   final bool saveCovers;
+  final bool seasonalEffects;
+  final List<String> _seasonalHints;
+
+  List<String> get seasonalHints => UnmodifiableListView(_seasonalHints);
 
   Map<String, Object?> toJson() => {
     'theme': theme.wireName,
@@ -258,6 +268,8 @@ final class GameSettings {
     'nickname': nickname,
     'togetherLink': togetherLink,
     'saveCovers': saveCovers,
+    'seasonalEffects': seasonalEffects,
+    'seasonalHints': [..._seasonalHints],
   };
 
   GameSettings copyWith({
@@ -269,6 +281,8 @@ final class GameSettings {
     Object? nickname = _unchanged,
     Object? togetherLink = _unchanged,
     bool? saveCovers,
+    bool? seasonalEffects,
+    List<String>? seasonalHints,
   }) => GameSettings(
     theme: theme ?? this.theme,
     volume: volume ?? this.volume,
@@ -282,6 +296,10 @@ final class GameSettings {
         ? this.togetherLink
         : togetherLink as String?,
     saveCovers: saveCovers ?? this.saveCovers,
+    seasonalEffects: seasonalEffects ?? this.seasonalEffects,
+    seasonalHints: seasonalHints == null
+        ? _seasonalHints
+        : List<String>.unmodifiable(seasonalHints),
   );
 
   @override
@@ -294,7 +312,9 @@ final class GameSettings {
       other.misuVisits == misuVisits &&
       other.nickname == nickname &&
       other.togetherLink == togetherLink &&
-      other.saveCovers == saveCovers;
+      other.saveCovers == saveCovers &&
+      other.seasonalEffects == seasonalEffects &&
+      const ListEquality<String>().equals(other._seasonalHints, _seasonalHints);
 
   @override
   int get hashCode => Object.hash(
@@ -306,6 +326,8 @@ final class GameSettings {
     nickname,
     togetherLink,
     saveCovers,
+    seasonalEffects,
+    const ListEquality<String>().hash(_seasonalHints),
   );
 
   @override
@@ -313,7 +335,8 @@ final class GameSettings {
       'GameSettings(theme: $theme, volume: $volume, '
       'mediumTimer: $mediumTimer, hardTimer: $hardTimer, '
       'misuVisits: $misuVisits, nickname: $nickname, '
-      'togetherLink: $togetherLink, saveCovers: $saveCovers)';
+      'togetherLink: $togetherLink, saveCovers: $saveCovers, '
+      'seasonalEffects: $seasonalEffects, seasonalHints: $_seasonalHints)';
 }
 
 final class UpdaterState {
@@ -550,6 +573,12 @@ List<String> _asStringList(Object? value, String key) => switch (value) {
 
 List<String> _readStringList(Map<String, Object?> json, String key) =>
     _asStringList(_readPresent(json, key), key);
+
+List<String> _readStringListOr(
+  Map<String, Object?> json,
+  String key,
+  List<String> fallback,
+) => json.containsKey(key) ? _readStringList(json, key) : fallback;
 
 Map<String, List<String>> _readStringListMap(
   Map<String, Object?> json,

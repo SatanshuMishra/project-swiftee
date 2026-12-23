@@ -60,7 +60,13 @@ void main() {
     }
     final settings = result['settings']! as Map<String, Object?>;
     final before = v4Save()['settings']! as Map<String, Object?>;
-    expect(settings.keys, [...before.keys, 'togetherLink', 'saveCovers']);
+    expect(settings.keys, [
+      ...before.keys,
+      'togetherLink',
+      'saveCovers',
+      'seasonalEffects',
+      'seasonalHints',
+    ]);
     for (final MapEntry(:key, :value) in before.entries) {
       expect(settings[key], value, reason: key);
     }
