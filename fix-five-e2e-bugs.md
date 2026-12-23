@@ -1,6 +1,6 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
-Status: parked
-Updated: 2026-12-23T06:07:35.578Z
+Status: done
+Updated: 2026-12-23T06:07:50.502Z
 Next ids: c7 D9 R3 S1
 
 ## Goal
