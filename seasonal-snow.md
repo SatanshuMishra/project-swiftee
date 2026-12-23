@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:18:48.030Z
+Updated: 2026-12-23T07:20:16.568Z
 Next ids: c6 D1 R1 S1
 
 ## Goal
@@ -21,7 +21,7 @@ Not started.
 
 ## Next step
 
-Run interphase prototype pathway with the user's brief, hold the interview round including how throwing snow at Misu works, then get the read-back approved.
+Record the user's answers to the combined intent and frontier round (nine questions sent 2026-12-23) in docs/specs/seasonal-snow.decisions.md, then prove window-move events during a real drag in a VMLab macOS and Windows machine (use onWindowMoved on macOS and onWindowMove on Windows), design the Steps and hold the read-back.
 
 ## Decisions in force
 
