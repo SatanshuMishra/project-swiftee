@@ -60,7 +60,17 @@ bool _scrollbarTakes(HitTestEntry entry, Offset global) {
   return painter.hitTestInteractive(local, PointerDeviceKind.mouse);
 }
 
-List<Rect> wordsAndControls(RenderObject root, RenderBox origin) {
+List<Rect> wordsAndControls(RenderObject root, RenderBox origin) =>
+    _boxesOf(root, origin, controls: true);
+
+List<Rect> wordsOf(RenderObject root, RenderBox origin) =>
+    _boxesOf(root, origin, controls: false);
+
+List<Rect> _boxesOf(
+  RenderObject root,
+  RenderBox origin, {
+  required bool controls,
+}) {
   final boxes = <Rect>[];
   bool visit(RenderObject object) {
     var holdsViewport = object is RenderAbstractViewport;
@@ -72,6 +82,7 @@ List<Rect> wordsAndControls(RenderObject root, RenderBox origin) {
     });
     if (object is RenderBox && object.hasSize && object.attached) {
       final control =
+          controls &&
           object is RenderMouseRegion &&
           !holdsViewport &&
           object.size.width > 0;

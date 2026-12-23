@@ -249,6 +249,18 @@ final class SnowScene {
 
   List<Rect> words = const [];
 
+  List<Rect> _text = const [];
+
+  List<Rect> get text => _text;
+
+  set text(List<Rect> boxes) {
+    if (listEquals(boxes, _text)) {
+      return;
+    }
+    _text = List.unmodifiable(boxes);
+    _groundChanges.tell();
+  }
+
   Size get size => _size;
 
   int get steps => _steps;

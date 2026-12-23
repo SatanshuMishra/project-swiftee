@@ -533,6 +533,26 @@ class _Busy extends StatelessWidget {
   );
 }
 
+class _WordsOnTheGround extends StatelessWidget {
+  const _WordsOnTheGround();
+
+  static const words = 'Stick to the albums you love most.';
+
+  @override
+  Widget build(BuildContext context) => const Stack(
+    children: [Positioned(left: 40, bottom: 8, child: Text(words))],
+  );
+}
+
+bool _sameColour(int a, int b, {int within = 6}) {
+  for (final shift in const [16, 8, 0]) {
+    if ((((a >> shift) & 0xFF) - ((b >> shift) & 0xFF)).abs() > within) {
+      return false;
+    }
+  }
+  return true;
+}
+
 List<Rect> _wordsAndButtons(WidgetTester tester) => [
   for (final element in find.byType(RichText).evaluate())
     tester.getRect(find.byWidget(element.widget)),
@@ -1116,6 +1136,68 @@ void main() {
     await _snowFor(tester, const Duration(seconds: 2));
     expect(_standing(scene), isEmpty);
   });
+  testWidgets('the settled snow lies under no words', (tester) async {
+    _sizeWindow(tester, const Size(686, 571));
+    for (final (name, theme) in [
+      ('dark', AppTheme.dark),
+      ('light', AppTheme.light),
+    ]) {
+      final container = _container();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        _app(container, const _WordsOnTheGround(), theme: theme),
+      );
+      final scene = _sceneOf(tester)!;
+      await _snowFor(tester, const Duration(seconds: 20));
+      final words = tester.getRect(find.text(_WordsOnTheGround.words));
+      final height = scene.size.height;
+      expect(
+        height - scene.ground.depthAt(words.center.dx),
+        lessThan(words.bottom - 4),
+        reason: 'the ground is not deep enough to reach the words ($name)',
+      );
+      final snowy = await _picture(tester);
+      final inside = [
+        for (var y = words.top.ceil(); y < words.bottom.floor(); y++)
+          for (var x = words.left.ceil(); x < words.right.floor(); x++)
+            if (!_nearFlake(scene, Offset(x + 0.5, y + 0.5))) (x, y),
+      ];
+      final bottomRow = height.floor() - 2;
+      final beside = [
+        for (var x = words.right.ceil() + 12; x < scene.size.width - 2; x++)
+          if (!_nearFlake(scene, Offset(x + 0.5, bottomRow + 0.5))) x,
+      ];
+
+      await tester.pumpWidget(
+        _app(container, const _WordsOnTheGround(), theme: theme, host: false),
+      );
+      final plain = await _picture(tester);
+
+      final changed = [
+        for (final (x, y) in inside)
+          if (!_sameColour(_argbAt(snowy, x, y), _argbAt(plain, x, y))) (x, y),
+      ];
+      expect(inside.length, greaterThan(words.width * words.height * 0.8));
+      expect(
+        changed,
+        isEmpty,
+        reason: 'snow lies behind the words in the $name theme',
+      );
+      final grounded = beside.where(
+        (x) => !_sameColour(
+          _argbAt(snowy, x, bottomRow),
+          _argbAt(plain, x, bottomRow),
+          within: 24,
+        ),
+      );
+      expect(
+        grounded.length,
+        greaterThan(beside.length * 0.9),
+        reason: 'the ground is missing beside the words ($name)',
+      );
+    }
+  });
+
   testWidgets('falling snow redraws at most thirty one times a second', (
     tester,
   ) async {

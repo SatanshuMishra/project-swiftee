@@ -443,6 +443,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       for (final layer in _layers) ...wordsAndControls(layer, frame),
     ];
     scene.words = List.unmodifiable(boxes);
+    scene.text = [for (final layer in _layers) ...wordsOf(layer, frame)];
     _placeFigures(boxes);
   }
 

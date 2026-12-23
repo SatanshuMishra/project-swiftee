@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snow_bank.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_scene.dart';
@@ -16,6 +17,10 @@ const double _sizeShare = 2.9;
 const double _frontOpacity = 0.92;
 const double _frontOverWords = 0.08;
 const double _backOverWords = 0.3;
+const double _wordGap = 6;
+const double _wordGapSoftness = 2;
+const double _farDriftReach = 50;
+const double _groundSampleStep = 3;
 
 final class FlakeAtlas {
   FlakeAtlas._(this.image, this.cell, this.palette, this.pixelRatio);
@@ -178,6 +183,46 @@ void _paintFlakes(
   );
 }
 
+List<Rect> _wordsReaching(List<Rect> text, double top) => [
+  for (final box in text)
+    if (box.bottom + _wordGap > top) box,
+];
+
+void _paintClearOfWords(
+  Canvas canvas,
+  Rect area,
+  List<Rect> words,
+  void Function() paint,
+) {
+  if (words.isEmpty) {
+    paint();
+    return;
+  }
+  canvas.saveLayer(area, Paint());
+  paint();
+  final clear = Paint()
+    ..blendMode = BlendMode.dstOut
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _wordGapSoftness);
+  for (final box in words) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        box.inflate(_wordGap),
+        const Radius.circular(_wordGap),
+      ),
+      clear,
+    );
+  }
+  canvas.restore();
+}
+
+double _groundTop(SnowBank bank, Size size) {
+  var deepest = 0.0;
+  for (var x = 0.0; x <= bank.width; x += _groundSampleStep) {
+    deepest = max(deepest, bank.depthAt(x));
+  }
+  return size.height - deepest;
+}
+
 void _paintFarDrift(Canvas canvas, Size size, SnowPalette palette) {
   final path = Path()..moveTo(0, size.height);
   const step = 16.0;
@@ -210,7 +255,13 @@ class BackSnowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    _paintFarDrift(canvas, size, palette);
+    final top = size.height - _farDriftReach;
+    _paintClearOfWords(
+      canvas,
+      Rect.fromLTRB(0, top, size.width, size.height),
+      _wordsReaching(scene.text, top),
+      () => _paintFarDrift(canvas, size, palette),
+    );
     _paintFlakes(canvas, scene, atlas, buffers, front: false);
   }
 
@@ -230,12 +281,17 @@ class GroundSnowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintSnowBank(
+    _paintClearOfWords(
       canvas,
-      scene.ground,
-      palette: palette,
-      capLift: groundCapLift,
-      offset: Offset(0, size.height),
+      Offset.zero & size,
+      _wordsReaching(scene.text, _groundTop(scene.ground, size)),
+      () => paintSnowBank(
+        canvas,
+        scene.ground,
+        palette: palette,
+        capLift: groundCapLift,
+        offset: Offset(0, size.height),
+      ),
     );
   }
 
