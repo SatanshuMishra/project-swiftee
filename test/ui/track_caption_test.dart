@@ -160,6 +160,74 @@ void main() {
     expect(captionOf('Tide (Live From Paris)'), 'Midnight Sun');
   });
 
+  test(
+    'a live-founded era numbers editions that add words to its live name',
+    () {
+      final catalogue = buildCatalogue([
+        rawRelease(13, 'Night Swim: Live At The Pier', '2029-02-02', [
+          rawTrack(1301, 'Undertow'),
+          rawTrack(1302, 'Brine'),
+          rawTrack(1303, 'Jetty'),
+          rawTrack(1304, 'Buoy'),
+          rawTrack(1305, 'Tidepool'),
+        ]),
+        rawRelease(14, 'Night Swim: Live At The Pier (Deluxe)', '2029-03-02', [
+          rawTrack(1401, 'Undertow', isrc: 'ISRC1301'),
+          rawTrack(1402, 'Brine', isrc: 'ISRC1302'),
+          rawTrack(1403, 'Jetty', isrc: 'ISRC1303'),
+          rawTrack(1404, 'Buoy', isrc: 'ISRC1304'),
+          rawTrack(1405, 'Tidepool', isrc: 'ISRC1305'),
+          rawTrack(1406, 'Riptide'),
+        ]),
+        rawRelease(
+          15,
+          'Night Swim (Live At The Pier - Deluxe Edition)',
+          '2029-04-06',
+          [
+            rawTrack(1501, 'Undertow', isrc: 'ISRC1301'),
+            rawTrack(1502, 'Brine', isrc: 'ISRC1302'),
+            rawTrack(1503, 'Jetty', isrc: 'ISRC1303'),
+            rawTrack(1504, 'Buoy', isrc: 'ISRC1304'),
+            rawTrack(1505, 'Tidepool', isrc: 'ISRC1305'),
+            rawTrack(1506, 'Riptide', isrc: 'ISRC1406'),
+            rawTrack(1507, 'Kelp'),
+          ],
+        ),
+        rawRelease(
+          16,
+          'Night Swim: Live At The Pier [Platinum Edition]',
+          '2029-05-04',
+          [
+            rawTrack(1601, 'Undertow', isrc: 'ISRC1301'),
+            rawTrack(1602, 'Brine', isrc: 'ISRC1302'),
+            rawTrack(1603, 'Jetty', isrc: 'ISRC1303'),
+            rawTrack(1604, 'Buoy', isrc: 'ISRC1304'),
+            rawTrack(1605, 'Tidepool', isrc: 'ISRC1305'),
+            rawTrack(1606, 'Riptide', isrc: 'ISRC1406'),
+            rawTrack(1607, 'Kelp', isrc: 'ISRC1507'),
+            rawTrack(1608, 'Lighthouse Keeper'),
+          ],
+        ),
+        rawRelease(17, 'Night Swim: Live From Lisbon (Deluxe)', '2029-09-07', [
+          rawTrack(1701, 'Jetty (Live From Lisbon)'),
+          rawTrack(1702, 'Undertow (Live From Lisbon)'),
+        ]),
+      ]);
+
+      String captionOf(String title) => trackCaption(
+        catalogue,
+        catalogue.allTracks.singleWhere((Track track) => track.title == title),
+      );
+
+      expect(captionOf('Brine'), 'Night Swim · track 2');
+      expect(captionOf('Riptide'), 'Night Swim · track 6');
+      expect(captionOf('Kelp'), 'Night Swim · track 7');
+      expect(captionOf('Lighthouse Keeper'), 'Night Swim · track 8');
+      expect(captionOf('Jetty (Live From Lisbon)'), 'Night Swim');
+      expect(captionOf('Undertow (Live From Lisbon)'), 'Night Swim');
+    },
+  );
+
   test('a live edition of an era named with a live word has no number', () {
     final catalogue = buildCatalogue([
       rawRelease(9, 'Live Wire', '2028-06-02', [

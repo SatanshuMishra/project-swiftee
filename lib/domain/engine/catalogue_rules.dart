@@ -134,7 +134,7 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
     for (final era in derivedEras)
       era.key: _editionsOf(
         ordered.firstWhere((r) => r.id == era.deezerAlbumId).title,
-      ).toSet(),
+      ),
   };
   bool isAlbumOfItsEra(RawRelease release) {
     final era = releaseEras[release.id];
@@ -192,15 +192,15 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
 
 final RegExp _editionSuffix = RegExp(r'\s*(\([^)]*\)|\[[^\]]*\]|:.*|\s-\s.*)$');
 
-List<String> _editionsOf(String releaseTitle) {
+final RegExp _editionBreak = RegExp(r'[()\[\]:]|\s-\s');
+
+Set<String> _editionsOf(String releaseTitle) {
   final name = releaseTitle.trim();
-  final shorter = name.replaceAll(_editionSuffix, '').trim();
-  return shorter.isEmpty || shorter == name
-      ? const []
-      : [
-          ..._editionsOf(shorter),
-          name.substring(shorter.length).trim().toLowerCase(),
-        ];
+  return {
+    for (final edition
+        in name.substring(eraNameFromTitle(name).length).split(_editionBreak))
+      if (edition.trim().isNotEmpty) edition.trim().toLowerCase(),
+  };
 }
 
 String eraNameFromTitle(String releaseTitle) {
