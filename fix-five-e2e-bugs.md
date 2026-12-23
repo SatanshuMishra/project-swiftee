@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T00:36:15.159Z
-Next ids: c7 D2 R3 S1
+Updated: 2026-12-23T00:36:15.419Z
+Next ids: c7 D3 R3 S1
 
 ## Goal
 
@@ -27,6 +27,7 @@ The drive entered review and runs it next.
 ## Decisions in force
 
 - D1 hand-off: build the five fixes from the brief in the standard lane: Build all five from the brief, unattended, on the user's request "Fix all five". The user alone merges the pull requests.
+- D2 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
