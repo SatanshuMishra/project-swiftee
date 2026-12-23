@@ -1,7 +1,7 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T02:18:44.073Z
-Next ids: c7 D3 R3 S1
+Updated: 2026-12-23T02:18:45.101Z
+Next ids: c7 D4 R3 S1
 
 ## Goal
 
@@ -28,6 +28,7 @@ The drive entered review and runs it next.
 
 - D1 hand-off: build the five fixes from the brief in the standard lane: Build all five from the brief, unattended, on the user's request "Fix all five". The user alone merges the pull requests.
 - D2 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
+- D3 lead: feature-ci-fix ci-gave-up: review: The Windows CI failure came from the runner image dropping unzip. Both Windows jobs now install a pinned unzip before the Flutter setup, a new workflow test covers it, and the feature branch is pushed as a fast-forward.
 
 ## Open risks
 
