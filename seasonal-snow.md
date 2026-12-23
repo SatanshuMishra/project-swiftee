@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T23:25:10.784Z
-Next ids: c6 D15 R3 S2
+Updated: 2026-12-23T23:44:33.277Z
+Next ids: c6 D15 R4 S2
 
 ## Goal
 
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. The final build was checked on a Mac test machine: words stay clear of the snow at the smallest window, full size and back work, and settings are kept over a restart. That check found a hole in the ground snow behind empty text boxes, fixed in 8562698. The whole suite passes and the branch is pushed at 442909f.
 
 ## Next step
 
-Get one independent check of commit 6895b7b, recheck the app paths that failed for a product reason, then open the feature pull request.
+Fix only what the independent check of commit 6895b7b ran and saw fail, then open the feature pull request from the rendered text in the scratchpad file pr.json.
 
 ## Decisions in force
 
@@ -44,6 +44,7 @@ Get one independent check of commit 6895b7b, recheck the app paths that failed f
 
 - R1 Processor use on a Mac is measured only in a test copy of the app, 8.9% of one core at rest against a limit of 10%, so the finished app needs its own measurement before release.
 - R2 Nothing is tried on Windows: neither the cost nor whether the window reports its place while it is dragged. The user tries the build on a real Windows PC before releasing.
+- R3 Letters turn into striped blocks in most snowy launches on the Mac test machine, clear with the effects off; no real Mac has confirmed whether it is only the test machine's graphics, so one must be checked before release. Bears on c1.
 
 ## Settled, do not reopen
 
