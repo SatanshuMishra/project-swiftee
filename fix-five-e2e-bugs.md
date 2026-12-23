@@ -1,6 +1,6 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: parked
-Updated: 2026-12-23T06:07:25.335Z
+Updated: 2026-12-23T06:07:35.578Z
 Next ids: c7 D9 R3 S1
 
 ## Goal
@@ -22,7 +22,7 @@ The brief is handed off at docs/specs/fix-five-e2e-bugs.md with five Steps in on
 
 ## Next step
 
-The drive entered clean-up and runs it next.
+The drive entered ready-pr and the run has ended.
 
 ## Decisions in force
 
