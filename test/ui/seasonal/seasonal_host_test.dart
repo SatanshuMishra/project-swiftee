@@ -37,23 +37,48 @@ typedef _Picture = ({Uint8List pixels, int width});
 
 final class _SnowTimers {
   final List<({Timer timer, String origin})> _made = [];
+  int _snowFired = 0;
 
   Iterable<Timer> get running => _made
       .where((made) => made.timer.isActive && made.origin.contains(_snowCode))
       .map((made) => made.timer);
 
+  int get fired => _snowFired;
+
   Future<void> watch(Future<void> Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(
-      createTimer: (self, parent, zone, duration, callback) =>
-          _keep(parent.createTimer(zone, duration, callback)),
-      createPeriodicTimer: (self, parent, zone, period, callback) =>
-          _keep(parent.createPeriodicTimer(zone, period, callback)),
+      createTimer: (self, parent, zone, duration, callback) {
+        final origin = StackTrace.current.toString();
+        return _keep(
+          parent.createTimer(zone, duration, () {
+            _count(origin);
+            callback();
+          }),
+          origin,
+        );
+      },
+      createPeriodicTimer: (self, parent, zone, period, callback) {
+        final origin = StackTrace.current.toString();
+        return _keep(
+          parent.createPeriodicTimer(zone, period, (timer) {
+            _count(origin);
+            callback(timer);
+          }),
+          origin,
+        );
+      },
     ),
   );
 
-  Timer _keep(Timer timer) {
-    _made.add((timer: timer, origin: StackTrace.current.toString()));
+  void _count(String origin) {
+    if (origin.contains(_snowCode)) {
+      _snowFired++;
+    }
+  }
+
+  Timer _keep(Timer timer, String origin) {
+    _made.add((timer: timer, origin: origin));
     return timer;
   }
 }
@@ -570,19 +595,58 @@ Future<void> _quietFor(WidgetTester tester, Duration length) async {
   }
 }
 
+List<String> _snowWaitingToDraw(WidgetTester tester) {
+  final waiting = <String>[];
+  void visit(Element element) {
+    final render = element.renderObject;
+    if (element.dirty) {
+      waiting.add('${element.widget.runtimeType} needs a build');
+    } else if (render != null && element is RenderObjectElement) {
+      if (render.debugNeedsLayout) {
+        waiting.add('${element.widget.runtimeType} needs a layout');
+      } else if (render.debugNeedsPaint) {
+        waiting.add('${element.widget.runtimeType} needs a paint');
+      }
+    }
+    element.visitChildren(visit);
+  }
+
+  visit(tester.element(find.byType(SeasonalHost)));
+  return waiting;
+}
+
+Future<void> _expectNoSnowWork(
+  WidgetTester tester,
+  _SnowTimers timers,
+  Duration length,
+  String during,
+) async {
+  expect(
+    _snowWaitingToDraw(tester),
+    isEmpty,
+    reason: 'the snow already asked for a frame $during',
+  );
+  final fired = timers.fired;
+  await tester.binding.delayed(length);
+  expect(timers.fired, fired, reason: 'a snow timer fired $during');
+  expect(timers.running, isEmpty, reason: 'a snow timer is running $during');
+  expect(
+    _snowWaitingToDraw(tester),
+    isEmpty,
+    reason: 'the snow asked for a frame $during',
+  );
+}
+
 Future<void> _expectStill(
   WidgetTester tester,
+  _SnowTimers timers,
   SnowScene scene,
   String during,
 ) async {
   final before = scene.steps;
-  await _quietFor(tester, const Duration(seconds: 30));
+  await _expectNoSnowWork(tester, timers, const Duration(seconds: 30), during);
+  await tester.pump();
   expect(scene.steps, before, reason: 'the snow moved $during');
-  expect(
-    tester.binding.hasScheduledFrame,
-    isFalse,
-    reason: 'a frame was asked for $during',
-  );
 }
 
 Future<void> _expectMovingAgain(
@@ -1061,104 +1125,125 @@ void main() {
   testWidgets('the snow stops while the app is hidden or behind another', (
     tester,
   ) async {
-    _sizeWindow(tester, const Size(1024, 800));
-    final container = _container();
-    final screen = ValueNotifier<Widget>(const _OneLedge());
-    addTearDown(screen.dispose);
-    await tester.pumpWidget(
-      _app(container, AttentionListener(child: _Shown(screen))),
-    );
-    final scene = _sceneOf(tester)!;
-    await _snowFor(tester, const Duration(seconds: 1));
+    final timers = _SnowTimers();
+    await timers.watch(() async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container();
+      final screen = ValueNotifier<Widget>(const _OneLedge());
+      addTearDown(screen.dispose);
+      await tester.pumpWidget(
+        _app(container, AttentionListener(child: _Shown(screen))),
+      );
+      final scene = _sceneOf(tester)!;
+      await _snowFor(tester, const Duration(seconds: 1));
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pump();
-    await _expectStill(tester, scene, 'behind another window');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pump();
-    await _expectStill(tester, scene, 'while hidden');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    await _expectMovingAgain(tester, scene, 'once shown');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await _expectStill(tester, timers, scene, 'behind another window');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      await _expectStill(tester, timers, scene, 'while hidden');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await _expectMovingAgain(tester, scene, 'once shown');
 
-    screen.value = const Stack(
-      children: [
-        _OneLedge(),
-        SwiftieModal(child: Text('Placeholder question')),
-      ],
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await _expectStill(tester, scene, 'behind a dialog');
-    screen.value = const _OneLedge();
-    await tester.pump();
-    await _expectMovingAgain(tester, scene, 'once the dialog closed');
+      screen.value = const Stack(
+        children: [
+          _OneLedge(),
+          SwiftieModal(child: Text('Placeholder question')),
+        ],
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await _expectStill(tester, timers, scene, 'behind a dialog');
+      screen.value = const _OneLedge();
+      await tester.pump();
+      await _expectMovingAgain(tester, scene, 'once the dialog closed');
 
-    await _quietFor(tester, AttentionController.awayAfter);
-    await tester.pump();
-    await _expectStill(tester, scene, 'with nobody there');
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: const Offset(40, 40));
-    addTearDown(mouse.removePointer);
-    await mouse.moveTo(const Offset(60, 60));
-    await tester.pump();
-    await _expectMovingAgain(tester, scene, 'once the mouse moved');
-    await tester.pumpWidget(const SizedBox());
-    container.dispose();
+      await _quietFor(tester, AttentionController.awayAfter);
+      await tester.pump();
+      await _expectStill(tester, timers, scene, 'with nobody there');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(40, 40));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(const Offset(60, 60));
+      await tester.pump();
+      await _expectMovingAgain(tester, scene, 'once the mouse moved');
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+    });
   });
 
   testWidgets('reduced motion shows one still snowy scene', (tester) async {
-    _sizeWindow(tester, const Size(1024, 800));
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final container = _container();
-    addTearDown(container.dispose);
-    await tester.pumpWidget(_app(container, const _OneLedge(), host: false));
-    final plain = await _picture(tester);
-    await tester.pumpWidget(
-      _app(container, const _OneLedge(), figures: SnowFigureSize.large),
-    );
-    final scene = _sceneOf(tester)!;
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    final steps = scene.steps;
+    final timers = _SnowTimers();
+    await timers.watch(() async {
+      _sizeWindow(tester, const Size(1024, 800));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final container = _container();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container, const _OneLedge(), host: false));
+      final plain = await _picture(tester);
+      await tester.pumpWidget(
+        _app(container, const _OneLedge(), figures: SnowFigureSize.large),
+      );
+      final scene = _sceneOf(tester)!;
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final steps = scene.steps;
 
-    expect(scene.flakes.falling, greaterThan(0));
-    expect(scene.ground.amount, greaterThan(0));
-    expect(scene.ledges.single.bank.amount, greaterThan(0));
-    expect(scene.figures.where((figure) => figure.shown == 1), isNotEmpty);
-    final first = await _picture(tester);
-    var differing = 0;
-    for (var i = 0; i < first.pixels.length; i += 4) {
-      if (first.pixels[i] != plain.pixels[i]) {
-        differing++;
+      expect(scene.flakes.falling, greaterThan(0));
+      expect(scene.ground.amount, greaterThan(0));
+      expect(scene.ledges.single.bank.amount, greaterThan(0));
+      expect(scene.figures.where((figure) => figure.shown == 1), isNotEmpty);
+      final first = await _picture(tester);
+      var differing = 0;
+      for (var i = 0; i < first.pixels.length; i += 4) {
+        if (first.pixels[i] != plain.pixels[i]) {
+          differing++;
+        }
       }
-    }
-    expect(differing, greaterThan(2000));
+      expect(differing, greaterThan(2000));
 
-    await tester.pump(const Duration(seconds: 5));
-    expect(tester.binding.hasScheduledFrame, isFalse);
-    final later = await _picture(tester);
-    expect(later.pixels, first.pixels);
+      await _expectNoSnowWork(
+        tester,
+        timers,
+        const Duration(seconds: 5),
+        'with reduced motion',
+      );
+      await tester.pump();
+      expect(scene.steps, steps);
+      final later = await _picture(tester);
+      expect(later.pixels, first.pixels);
 
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: const Offset(800, 140));
-    addTearDown(mouse.removePointer);
-    await mouse.down(const Offset(800, 140));
-    for (var held = 0; held < 30; held++) {
-      await tester.pump(_tick);
-    }
-    expect(scene.grip, isNull);
-    await mouse.up();
-    await tester.pump(const Duration(seconds: 4));
-    expect(scene.steps, steps);
-    expect(scene.playerBalls, isEmpty);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(800, 140));
+      addTearDown(mouse.removePointer);
+      await mouse.down(const Offset(800, 140));
+      for (var held = 0; held < 30; held++) {
+        await tester.pump(_tick);
+      }
+      expect(scene.grip, isNull);
+      await mouse.up();
+      await tester.pump();
+      await _expectNoSnowWork(
+        tester,
+        timers,
+        const Duration(seconds: 4),
+        'after a press with reduced motion',
+      );
+      await tester.pump();
+      expect(scene.steps, steps);
+      expect(scene.playerBalls, isEmpty);
+    });
   });
 
   testWidgets('the season ends without disturbing the screen', (tester) async {

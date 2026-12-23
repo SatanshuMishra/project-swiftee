@@ -722,7 +722,11 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         _questionOpened,
       );
     final season = ref.watch(seasonProvider);
-    final attention = ref.watch(attentionProvider);
+    final attention = ref.watch(
+      attentionProvider.select(
+        (seen) => Attention(focused: seen.focused, away: seen.away),
+      ),
+    );
     final modalOpen = ref.watch(
       modalStackProvider.select((modals) => modals.isNotEmpty),
     );
