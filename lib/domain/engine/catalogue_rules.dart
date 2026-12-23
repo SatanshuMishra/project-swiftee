@@ -132,9 +132,14 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
   }
   bool isAlbumOfItsEra(RawRelease release) {
     final era = releaseEras[release.id];
+    final eraName = eraNameFromTitle(release.title);
+    final namedForDerivedEra = derivedByName[eraName] == era;
+    final liveEditionOfStudioEra =
+        hasLiveTitle(release.title) &&
+        !(namedForDerivedEra && hasLiveTitle(eraName));
     return release.kind == ReleaseKind.album &&
-        (derivedByName[eraNameFromTitle(release.title)] == era ||
-            (byTitle[release.id] == era && !hasLiveTitle(release.title)));
+        (namedForDerivedEra || byTitle[release.id] == era) &&
+        !liveEditionOfStudioEra;
   }
 
   final homes =

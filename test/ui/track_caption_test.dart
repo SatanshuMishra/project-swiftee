@@ -95,6 +95,19 @@ void main() {
         rawTrack(404, 'Confetti'),
         rawTrack(405, 'Curfew'),
       ]),
+      rawRelease(5, 'Orange (Live From Wembley)', '2027-11-05', [
+        rawTrack(501, 'Grove (Live From Wembley)'),
+        rawTrack(502, 'Peel (Live From Wembley)'),
+        rawTrack(503, 'Zest (Live From Wembley)'),
+      ]),
+      rawRelease(6, 'Stadium Nights Live (Deluxe)', '2027-12-03', [
+        rawTrack(601, 'Floodlight', isrc: 'ISRC401'),
+        rawTrack(602, 'Encore Road', isrc: 'ISRC402'),
+        rawTrack(603, 'Last Train Home', isrc: 'ISRC403'),
+        rawTrack(604, 'Confetti', isrc: 'ISRC404'),
+        rawTrack(605, 'Curfew', isrc: 'ISRC405'),
+        rawTrack(606, 'Floodlight Reprise'),
+      ]),
     ]);
 
     String captionOf(String title) => trackCaption(
@@ -106,5 +119,8 @@ void main() {
     expect(captionOf('Marmalade'), 'Orange · track 7');
     expect(captionOf('Rind (Acoustic Version)'), 'Orange');
     expect(captionOf('Encore Road'), 'Stadium Nights Live · track 2');
+    expect(captionOf('Grove (Live From Wembley)'), 'Orange');
+    expect(captionOf('Peel (Live From Wembley)'), 'Orange');
+    expect(captionOf('Floodlight Reprise'), 'Stadium Nights Live · track 6');
   });
 }
