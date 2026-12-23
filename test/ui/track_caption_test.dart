@@ -141,6 +141,11 @@ void main() {
         rawTrack(805, 'Dawn', isrc: 'ISRC705'),
         rawTrack(806, 'Afterglow'),
       ]),
+      rawRelease(12, 'Midnight Sun (Live From Paris)', '2028-09-01', [
+        rawTrack(1201, 'Dawn (Live From Paris)'),
+        rawTrack(1202, 'Ember (Live From Paris)'),
+        rawTrack(1203, 'Tide (Live From Paris)'),
+      ]),
     ]);
 
     String captionOf(String title) => trackCaption(
@@ -150,6 +155,9 @@ void main() {
 
     expect(captionOf('Tide'), 'Midnight Sun · track 2');
     expect(captionOf('Afterglow'), 'Midnight Sun · track 6');
+    expect(captionOf('Dawn (Live From Paris)'), 'Midnight Sun');
+    expect(captionOf('Ember (Live From Paris)'), 'Midnight Sun');
+    expect(captionOf('Tide (Live From Paris)'), 'Midnight Sun');
   });
 
   test('a live edition of an era named with a live word has no number', () {
