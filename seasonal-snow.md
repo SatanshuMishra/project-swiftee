@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T07:45:51.574Z
+Updated: 2026-12-23T08:02:51.680Z
 Next ids: c6 D2 R1 S2
 
 ## Goal
@@ -21,7 +21,7 @@ The user accepted all nine interview recommendations; they are in the decisions 
 
 ## Next step
 
-Fix what the spec reviewer reports in the record's build scripts, rerun interphase's checks, verify the guard, set the record to handed-off, then run pipeline setup with the facts file and start the drive.
+The drive entered plan and runs it next.
 
 ## Decisions in force
 
