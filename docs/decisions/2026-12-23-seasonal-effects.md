@@ -27,6 +27,6 @@ The snow must never get in the way of playing and must stay cheap: the app is pl
 ## Left out
 
 - Other seasons. A season is a value of `SeasonalEvent`; adding one means adding its dates and its look.
-- Snow during Play together, and snow figures on screens other than the menu, the round summary and the rounds.
+- Snow figures on screens other than the menu, the round summary and the rounds. Play together has the snow but no figures, and players do not see each other's snowballs.
 - Separate switches for the snowfall, the figures and the snowballs.
 - Proof on a real computer. The cost above was measured on a copy of the drawing, not on the finished app on a Mac, and nothing has been tried on Windows yet, including what the window plugin reports while the window is dragged by its title bar. Both are checked with the packaged app before release.
