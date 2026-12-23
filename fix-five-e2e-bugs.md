@@ -1,6 +1,6 @@
 # fix-five-e2e-bugs: Fix the five bugs found by the v0.5.5 end-to-end test
 Status: active
-Updated: 2026-12-23T00:13:19.081Z
+Updated: 2026-12-23T00:21:33.306Z
 Next ids: c7 D2 R3 S1
 
 ## Goal
@@ -22,7 +22,7 @@ The brief is handed off at docs/specs/fix-five-e2e-bugs.md with five Steps in on
 
 ## Next step
 
-The drive entered build and runs it next.
+The drive entered review and runs it next.
 
 ## Decisions in force
 
