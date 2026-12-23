@@ -535,6 +535,8 @@ class _Busy extends StatelessWidget {
 
 const _frame = Duration(milliseconds: 16);
 const _walksPerRead = 2;
+const _readsInOneSecond = 3;
+const _readsInThreeSeconds = 7;
 
 Future<void> _framesFor(WidgetTester tester, Duration length) async {
   for (var spent = Duration.zero; spent < length; spent += _frame) {
@@ -569,12 +571,17 @@ class _RenderCountedWalks extends RenderProxyBox {
 }
 
 class _SpinningRecord extends StatefulWidget {
-  const _SpinningRecord({required this.spinning, required this.walks});
+  const _SpinningRecord({
+    required this.spinning,
+    required this.progress,
+    required this.walks,
+  });
 
   static const playing = 'Name the song before the record stops.';
   static const after = 'The record stopped. Pick your answer.';
 
   final ValueNotifier<bool> spinning;
+  final ValueNotifier<double> progress;
   final _Walks walks;
 
   @override
@@ -626,6 +633,18 @@ class _SpinningRecordState extends State<_SpinningRecord>
             widget.spinning.value
                 ? _SpinningRecord.playing
                 : _SpinningRecord.after,
+          ),
+          SizedBox(
+            width: 300,
+            height: 6,
+            child: ValueListenableBuilder<double>(
+              valueListenable: widget.progress,
+              builder: (context, played, _) => FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: played,
+                child: const ColoredBox(color: Color(0xFF808080)),
+              ),
+            ),
           ),
           for (final answer in const ['Willow', 'Cardigan', 'Exile', 'Seven'])
             ElevatedButton(onPressed: () {}, child: Text(answer)),
@@ -1412,12 +1431,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(
+      scene.text,
+      contains(tester.getRect(find.text(_WordsOnTheGround.words))),
+      reason: 'snow coming back from behind another window read no words',
+    );
     await tester.pump(_tick);
     expect(
       scene.text,
       contains(tester.getRect(find.text(_WordsOnTheGround.words))),
       reason: 'snow back from behind another window missed the words',
     );
+    _expectClear(tester, scene, 'within one snow step of coming back');
     await _snowFor(tester, const Duration(seconds: 1));
     _expectClear(tester, scene, 'once the app came back to new words');
   });
@@ -1431,10 +1456,12 @@ void main() {
       final walks = _Walks();
       final spinning = ValueNotifier<bool>(true);
       addTearDown(spinning.dispose);
+      final progress = ValueNotifier<double>(0);
+      addTearDown(progress.dispose);
       await tester.pumpWidget(
         _app(
           container,
-          _SpinningRecord(spinning: spinning, walks: walks),
+          _SpinningRecord(spinning: spinning, progress: progress, walks: walks),
           figures: SnowFigureSize.small,
         ),
       );
@@ -1466,16 +1493,19 @@ void main() {
       const spell = Duration(seconds: 3);
       await _framesFor(tester, spell);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
-      final mostReads =
-          spell.inMicroseconds / 1e6 / SeasonalHost.wordsEvery + 1;
       expect(
         walks.count - still,
-        lessThanOrEqualTo(_walksPerRead * mostReads),
+        lessThanOrEqualTo(_walksPerRead * _readsInThreeSeconds),
         reason: 'still snow read the words on every frame of an animation',
       );
 
       final before = walks.count;
-      while (walks.count == before) {
+      for (var waited = 0; walks.count == before; waited++) {
+        expect(
+          waited,
+          lessThan(60),
+          reason: 'still snow read no words for a second of an animation',
+        );
         await tester.pump(_frame);
       }
       await tester.pump(_frame);
@@ -1488,6 +1518,34 @@ void main() {
       );
       await tester.pump();
       _expectNoFrameScheduled(tester, 'once the record stopped');
+
+      final polled = walks.count;
+      for (var poll = 1; poll <= 60; poll++) {
+        progress.value = poll / 60;
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(
+        walks.count - polled,
+        lessThanOrEqualTo(_walksPerRead * _readsInThreeSeconds),
+        reason: 'still snow read the words on every frame of a progress poll',
+      );
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(100, 100));
+      addTearDown(mouse.removePointer);
+      await tester.pump(const Duration(seconds: 1));
+      final hovered = walks.count;
+      for (var move = 1; move <= 60; move++) {
+        await mouse.moveTo(Offset(100 + move * 5.0, 100));
+        _expectNoFrameScheduled(tester, 'as the mouse moved over still snow');
+        await tester.pump(_frame);
+      }
+      expect(
+        walks.count - hovered,
+        lessThanOrEqualTo(_walksPerRead * _readsInOneSecond),
+        reason: 'still snow read the words on every move of the mouse',
+      );
     },
     semanticsEnabled: false,
   );
