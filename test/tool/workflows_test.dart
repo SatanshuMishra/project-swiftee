@@ -199,7 +199,8 @@ void main() {
           );
           final provideUnzip = indexOfStep(
             windows,
-            (s) => runsCommand(s, 'choco install unzip'),
+            (s) =>
+                runsCommand(s, 'choco install unzip --version=6.0.0.20250209'),
           );
           expect(setup, isNonNegative);
           expect(

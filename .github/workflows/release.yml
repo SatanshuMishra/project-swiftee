@@ -200,7 +200,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install unzip for the Flutter setup
-        run: command -v unzip || choco install unzip -y --no-progress
+        run: command -v unzip || choco install unzip --version=6.0.0.20250209 -y --no-progress
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
