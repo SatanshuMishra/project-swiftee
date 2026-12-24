@@ -23,12 +23,24 @@ Snow thrown into the air by a shake, a push or a burst snowball, apart from the 
 _Avoid_: Particles, powder
 
 **Snow figure**:
-The snowman or the snow-Misu.
+A figure of snow that arrives by itself, which today is only the snow-Misu.
 _Avoid_: Sprite, character
 
 **Snow-Misu**:
 The cat built of snow, who is not Misu and never speaks.
 _Avoid_: Snow cat, snow Misu cat
+
+**Snowball**:
+Snow the player packs by holding the mouse button: held, thrown, dropped or resting on the ground.
+_Avoid_: Ball of particles, projectile
+
+**Snowman**:
+Two or three snowballs the player has stacked on the ground, dressed by how many there are.
+_Avoid_: Snow figure, pile, stack
+
+**Season invitation**:
+The toast that asks, once a winter, whether to turn seasonal effects on, and stays until it is answered.
+_Avoid_: Prompt, banner, opt-in
 
 ### The game
 
