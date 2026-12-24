@@ -205,8 +205,24 @@ class GameController extends Notifier<GameState> {
       _updateSettings((settings) => settings.copyWith(misuVisits: visits));
 
   void setSeasonalEffects(bool enabled) => _updateSettings(
-    (settings) => settings.copyWith(seasonalEffects: enabled),
+    (settings) => settings.copyWith(
+      seasonalEffects: enabled,
+      seasonalAnswers: _withAnswer(settings.seasonalAnswers, _winterAnswer),
+    ),
   );
+
+  void acceptSeasonalInvite() => setSeasonalEffects(true);
+
+  void declineSeasonalInvite(String key) {
+    if (state.progress.settings.seasonalAnswers.contains(key)) {
+      return;
+    }
+    _updateSettings(
+      (settings) => settings.copyWith(
+        seasonalAnswers: _withAnswer(settings.seasonalAnswers, key),
+      ),
+    );
+  }
 
   void rememberSeasonalHint(String event) {
     if (state.progress.settings.seasonalHints.contains(event)) {
@@ -321,6 +337,11 @@ class GameController extends Notifier<GameState> {
 
   void setLyricsAvailableTracks(List<Track> tracks) =>
       state = state.copyWith(lyricsAvailableTracks: tracks);
+
+  static const String _winterAnswer = 'winter';
+
+  List<String> _withAnswer(List<String> answers, String answer) =>
+      answers.contains(answer) ? answers : [...answers, answer];
 
   void _updateSettings(GameSettings Function(GameSettings settings) change) =>
       state = state.copyWith(

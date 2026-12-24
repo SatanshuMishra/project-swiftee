@@ -2,6 +2,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swiftie_quiz/domain/engine/season.dart';
+import 'package:swiftie_quiz/domain/models/progress.dart';
 import 'package:swiftie_quiz/state/attention_controller.dart';
 import 'package:swiftie_quiz/state/game_controller.dart';
 import 'package:swiftie_quiz/state/persistence_controller.dart';
@@ -27,13 +28,26 @@ final class _SuppliedStatus extends PersistenceController {
 
 ProviderContainer _container(
   DateTime Function() clock,
-  PersistenceStatus status,
-) => ProviderContainer.test(
-  overrides: [
-    clockProvider.overrideWithValue(clock),
-    persistenceControllerProvider.overrideWith(() => _SuppliedStatus(status)),
-  ],
-);
+  PersistenceStatus status, {
+  bool effectsOn = true,
+}) {
+  final container = ProviderContainer.test(
+    overrides: [
+      clockProvider.overrideWithValue(clock),
+      persistenceControllerProvider.overrideWith(() => _SuppliedStatus(status)),
+    ],
+  );
+  container
+      .read(gameControllerProvider.notifier)
+      .setProgress(
+        defaultProgress.copyWith(
+          settings: defaultProgress.settings.copyWith(
+            seasonalEffects: effectsOn,
+          ),
+        ),
+      );
+  return container;
+}
 
 _SuppliedStatus _persistence(ProviderContainer container) =>
     container.read(persistenceControllerProvider.notifier) as _SuppliedStatus;
@@ -110,6 +124,68 @@ void main() {
       attention.focus(focused: true);
 
       expect(sleptContainer.read(seasonProvider), _winter);
+    });
+  });
+
+  test('the calendar season shows with the switch off', () {
+    final container = _container(
+      () => _tenthOfDecemberNoon,
+      PersistenceStatus.idle,
+      effectsOn: false,
+    );
+
+    expect(container.read(calendarSeasonProvider), isNull);
+
+    _persistence(container).supply(PersistenceStatus.loaded);
+    expect(container.read(calendarSeasonProvider), _winter);
+    expect(container.read(seasonProvider), isNull);
+
+    container.read(gameControllerProvider.notifier).setSeasonalEffects(true);
+    expect(container.read(calendarSeasonProvider), _winter);
+    expect(container.read(seasonProvider), _winter);
+
+    final summer = _container(
+      () => DateTime(2027, 7, 1, 12),
+      PersistenceStatus.loaded,
+      effectsOn: false,
+    );
+    expect(summer.read(calendarSeasonProvider), isNull);
+  });
+
+  test('the calendar season starts at midnight with one timer', () {
+    fakeAsync((async) {
+      final container = _container(
+        () => _lastHourOfNovember.add(async.elapsed),
+        PersistenceStatus.loaded,
+        effectsOn: false,
+      );
+      final calendar = <Season?>[];
+      final shown = <Season?>[];
+      container
+        ..listen(
+          calendarSeasonProvider,
+          (_, season) => calendar.add(season),
+          fireImmediately: true,
+        )
+        ..listen(
+          seasonProvider,
+          (_, season) => shown.add(season),
+          fireImmediately: true,
+        );
+
+      async.elapse(const Duration(hours: 2));
+      expect(calendar, [null, _winter]);
+      expect(shown, [null]);
+      expect(async.pendingTimers, hasLength(1));
+
+      container.read(gameControllerProvider.notifier).setSeasonalEffects(true);
+      expect(container.read(seasonProvider), _winter);
+      async.elapse(Duration.zero);
+      expect(shown, [null, _winter]);
+      expect(async.pendingTimers, hasLength(1));
+
+      container.dispose();
+      expect(async.pendingTimers, isEmpty);
     });
   });
 }

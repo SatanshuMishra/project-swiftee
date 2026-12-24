@@ -55,8 +55,11 @@ Future<ProviderContainer> pumpSettings(
 bool seasonalEffectsOf(ProviderContainer container) =>
     container.read(gameControllerProvider).progress.settings.seasonalEffects;
 
+List<String> seasonalAnswersOf(ProviderContainer container) =>
+    container.read(gameControllerProvider).progress.settings.seasonalAnswers;
+
 void main() {
-  testWidgets('the seasonal effects switch starts on and turns off and on', (
+  testWidgets('the seasonal effects switch starts off and turns on and off', (
     tester,
   ) async {
     final title = find.text('Seasonal effects');
@@ -77,21 +80,24 @@ void main() {
         find.text('Festive touches through the year, like snow in winter.'),
         findsOneWidget,
       );
-      expect(seasonalEffectsOf(container), isTrue);
-      expect(tester.getSemantics(title), isSemantics(isToggled: true));
+      expect(seasonalEffectsOf(container), isFalse);
+      expect(seasonalAnswersOf(container), isEmpty);
+      expect(tester.getSemantics(title), isSemantics(isToggled: false));
 
       expect(switchTrack, findsOneWidget);
       await tester.ensureVisible(switchTrack);
       await tester.pumpAndSettle();
       await tester.tap(switchTrack);
       await tester.pumpAndSettle();
-      expect(seasonalEffectsOf(container), isFalse);
-      expect(tester.getSemantics(title), isSemantics(isToggled: false));
+      expect(seasonalEffectsOf(container), isTrue);
+      expect(seasonalAnswersOf(container), ['winter']);
+      expect(tester.getSemantics(title), isSemantics(isToggled: true));
 
       await tester.tap(switchTrack);
       await tester.pumpAndSettle();
-      expect(seasonalEffectsOf(container), isTrue);
-      expect(tester.getSemantics(title), isSemantics(isToggled: true));
+      expect(seasonalEffectsOf(container), isFalse);
+      expect(seasonalAnswersOf(container), ['winter']);
+      expect(tester.getSemantics(title), isSemantics(isToggled: false));
     }
   });
 }

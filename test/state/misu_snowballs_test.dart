@@ -57,10 +57,11 @@ ProviderContainer _container(
     ],
   );
   final game = container.read(gameControllerProvider.notifier);
-  if (progress != null) {
-    game.setProgress(progress);
-  }
+  final start = progress ?? defaultProgress;
   game
+    ..setProgress(
+      start.copyWith(settings: start.settings.copyWith(seasonalEffects: true)),
+    )
     ..setMisuVisits(visits)
     ..setNickname('Sam');
   container.read(misuControllerProvider);

@@ -7,7 +7,7 @@ const int _defaultMediumTimer = 30;
 const int _defaultHardTimer = 20;
 
 const GameProgress defaultProgress = GameProgress(
-  version: 7,
+  version: 8,
   achievements: {},
   stats: GameStats(
     totalCorrect: 0,
@@ -26,8 +26,9 @@ const GameProgress defaultProgress = GameProgress(
     nickname: null,
     togetherLink: null,
     saveCovers: false,
-    seasonalEffects: true,
+    seasonalEffects: false,
     seasonalHints: [],
+    seasonalAnswers: [],
   ),
   updater: UpdaterState(
     autoCheckEnabled: true,
@@ -223,8 +224,9 @@ final class GameSettings {
     this.nickname,
     this.togetherLink,
     this.saveCovers = false,
-    this.seasonalEffects = true,
+    this.seasonalEffects = false,
     this._seasonalHints = const [],
+    this._seasonalAnswers = const [],
   });
 
   factory GameSettings.fromJson(Map<String, Object?> json) => GameSettings(
@@ -242,8 +244,9 @@ final class GameSettings {
     nickname: _readOptionalString(json, 'nickname'),
     togetherLink: _readOptionalString(json, 'togetherLink'),
     saveCovers: _readBoolOr(json, 'saveCovers', false),
-    seasonalEffects: _readBoolOr(json, 'seasonalEffects', true),
+    seasonalEffects: _readBoolOr(json, 'seasonalEffects', false),
     seasonalHints: _readStringListOr(json, 'seasonalHints', const []),
+    seasonalAnswers: _readStringListOr(json, 'seasonalAnswers', const []),
   );
 
   final ThemeSetting theme;
@@ -256,8 +259,11 @@ final class GameSettings {
   final bool saveCovers;
   final bool seasonalEffects;
   final List<String> _seasonalHints;
+  final List<String> _seasonalAnswers;
 
   List<String> get seasonalHints => UnmodifiableListView(_seasonalHints);
+
+  List<String> get seasonalAnswers => UnmodifiableListView(_seasonalAnswers);
 
   Map<String, Object?> toJson() => {
     'theme': theme.wireName,
@@ -270,6 +276,7 @@ final class GameSettings {
     'saveCovers': saveCovers,
     'seasonalEffects': seasonalEffects,
     'seasonalHints': [..._seasonalHints],
+    'seasonalAnswers': [..._seasonalAnswers],
   };
 
   GameSettings copyWith({
@@ -283,6 +290,7 @@ final class GameSettings {
     bool? saveCovers,
     bool? seasonalEffects,
     List<String>? seasonalHints,
+    List<String>? seasonalAnswers,
   }) => GameSettings(
     theme: theme ?? this.theme,
     volume: volume ?? this.volume,
@@ -300,6 +308,9 @@ final class GameSettings {
     seasonalHints: seasonalHints == null
         ? _seasonalHints
         : List<String>.unmodifiable(seasonalHints),
+    seasonalAnswers: seasonalAnswers == null
+        ? _seasonalAnswers
+        : List<String>.unmodifiable(seasonalAnswers),
   );
 
   @override
@@ -314,7 +325,14 @@ final class GameSettings {
       other.togetherLink == togetherLink &&
       other.saveCovers == saveCovers &&
       other.seasonalEffects == seasonalEffects &&
-      const ListEquality<String>().equals(other._seasonalHints, _seasonalHints);
+      const ListEquality<String>().equals(
+        other._seasonalHints,
+        _seasonalHints,
+      ) &&
+      const ListEquality<String>().equals(
+        other._seasonalAnswers,
+        _seasonalAnswers,
+      );
 
   @override
   int get hashCode => Object.hash(
@@ -328,6 +346,7 @@ final class GameSettings {
     saveCovers,
     seasonalEffects,
     const ListEquality<String>().hash(_seasonalHints),
+    const ListEquality<String>().hash(_seasonalAnswers),
   );
 
   @override
@@ -336,7 +355,8 @@ final class GameSettings {
       'mediumTimer: $mediumTimer, hardTimer: $hardTimer, '
       'misuVisits: $misuVisits, nickname: $nickname, '
       'togetherLink: $togetherLink, saveCovers: $saveCovers, '
-      'seasonalEffects: $seasonalEffects, seasonalHints: $_seasonalHints)';
+      'seasonalEffects: $seasonalEffects, seasonalHints: $_seasonalHints, '
+      'seasonalAnswers: $_seasonalAnswers)';
 }
 
 final class UpdaterState {

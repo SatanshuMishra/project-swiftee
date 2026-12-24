@@ -66,6 +66,7 @@ void main() {
       'saveCovers',
       'seasonalEffects',
       'seasonalHints',
+      'seasonalAnswers',
     ]);
     for (final MapEntry(:key, :value) in before.entries) {
       expect(settings[key], value, reason: key);

@@ -61,7 +61,7 @@ Map<String, Object?> v3Save() => {
 };
 
 Map<String, Object?> currentSave() => {
-  'version': 7,
+  'version': 8,
   'achievements': {
     'first_meow': {
       'unlocked': true,
@@ -86,8 +86,9 @@ Map<String, Object?> currentSave() => {
     'nickname': 'Sam',
     'togetherLink': null,
     'saveCovers': false,
-    'seasonalEffects': true,
+    'seasonalEffects': false,
     'seasonalHints': <Object?>[],
+    'seasonalAnswers': <Object?>[],
   },
   'updater': {
     'autoCheckEnabled': true,
@@ -99,8 +100,8 @@ Map<String, Object?> currentSave() => {
 
 void main() {
   group('migrations parity', () {
-    test('current save version is 7', () {
-      expect(currentSaveVersion, 7);
+    test('current save version is 8', () {
+      expect(currentSaveVersion, 8);
     });
 
     test('migrates v1 to current', () {
@@ -125,7 +126,7 @@ void main() {
         'stats': v2Stats(),
         'settings': v2Settings(),
       });
-      expect(result['version'], 7);
+      expect(result['version'], 8);
       expect(
         result['updater'],
         equals({
@@ -137,7 +138,7 @@ void main() {
       );
     });
 
-    test('migrate v1 through v7 chain', () {
+    test('migrate v1 through v8 chain', () {
       final result = migrateToLatest({
         'version': 1,
         'achievements': <String, Object?>{},
@@ -148,7 +149,7 @@ void main() {
         },
         'settings': v2Settings(),
       });
-      expect(result['version'], 7);
+      expect(result['version'], 8);
       expect(result['stats'], containsPair('totalCorrect', 99));
       expect(result['stats'], containsPair('totalLyricsCorrect', 0));
       expect(result['updater'], containsPair('autoCheckEnabled', true));
@@ -156,8 +157,9 @@ void main() {
       expect(result['settings'], containsPair('nickname', null));
       expect(result['settings'], containsPair('togetherLink', null));
       expect(result['settings'], containsPair('saveCovers', false));
-      expect(result['settings'], containsPair('seasonalEffects', true));
+      expect(result['settings'], containsPair('seasonalEffects', false));
       expect(result['settings'], containsPair('seasonalHints', isEmpty));
+      expect(result['settings'], containsPair('seasonalAnswers', isEmpty));
     });
 
     test('migrate v2 to v3 preserves an existing updater field', () {
@@ -177,13 +179,13 @@ void main() {
       expect(result['updater'], containsPair('skippedVersions', ['0.3.0']));
     });
 
-    test('a version 3 save migrates to version 7 unchanged', () {
+    test('a version 3 save migrates to version 8 unchanged', () {
       final input = v3Save();
 
       final result = migrateToLatest(input);
 
       expect(result, {
-        'version': 7,
+        'version': 8,
         'achievements': {
           'first_meow': {
             'unlocked': true,
@@ -210,8 +212,9 @@ void main() {
           'nickname': null,
           'togetherLink': null,
           'saveCovers': false,
-          'seasonalEffects': true,
+          'seasonalEffects': false,
           'seasonalHints': <Object?>[],
+          'seasonalAnswers': <Object?>[],
         },
         'updater': v3Save()['updater'],
       });
@@ -251,7 +254,7 @@ void main() {
         'settings': 'dark',
       });
 
-      expect(result['version'], 7);
+      expect(result['version'], 8);
       expect(result['achievements'], {'first_meow': true});
       expect(result['settings'], 'dark');
     });
