@@ -33,6 +33,7 @@ import 'package:swiftie_quiz/ui/chrome/title_bar.dart';
 import 'package:swiftie_quiz/ui/misu/misu_host.dart';
 import 'package:swiftie_quiz/ui/overlays/achievement_toasts.dart';
 import 'package:swiftie_quiz/ui/overlays/error_screen.dart';
+import 'package:swiftie_quiz/ui/overlays/season_invite.dart';
 import 'package:swiftie_quiz/ui/overlays/toast_host.dart';
 import 'package:swiftie_quiz/ui/overlays/update_badge.dart';
 import 'package:swiftie_quiz/ui/overlays/update_modal.dart';
@@ -46,6 +47,7 @@ import 'package:swiftie_quiz/ui/screens/record_shelf_screen.dart';
 import 'package:swiftie_quiz/ui/screens/round_summary_screen.dart';
 import 'package:swiftie_quiz/ui/screens/settings_screen.dart';
 import 'package:swiftie_quiz/ui/screens/setup_screen.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_host.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 
@@ -315,9 +317,10 @@ final class _Harness {
         .ancestor(of: find.byType(ToastHost), matching: find.byType(Stack))
         .first;
     final above = tester.widget<Stack>(aboveFinder).children;
-    expect(above, hasLength(2));
-    expect(above.first, isA<MisuHost>());
-    expect(above.last, isA<ToastHost>());
+    expect(above, hasLength(3));
+    expect(above[0], isA<MisuHost>());
+    expect(above[1], isA<ToastHost>());
+    expect(above[2], isA<SeasonInvite>());
     final frame = tester
         .widget<Stack>(
           find.ancestor(of: aboveFinder, matching: find.byType(Stack)).first,
@@ -419,6 +422,12 @@ void main() {
           harness
             ..expectOnlyScreen(screen)
             ..expectOverlaysAbove(screen);
+          expect(
+            tester.widget<SeasonalHost>(find.byType(SeasonalHost)).builds,
+            phase == GamePhase.playing
+                ? SnowFigureSize.small
+                : SnowFigureSize.large,
+          );
         },
       );
     }

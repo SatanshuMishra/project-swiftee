@@ -18,6 +18,7 @@ import 'package:swiftie_quiz/ui/chrome/title_bar.dart';
 import 'package:swiftie_quiz/ui/misu/misu_host.dart';
 import 'package:swiftie_quiz/ui/overlays/achievement_toasts.dart';
 import 'package:swiftie_quiz/ui/overlays/error_screen.dart';
+import 'package:swiftie_quiz/ui/overlays/season_invite.dart';
 import 'package:swiftie_quiz/ui/overlays/toast_host.dart';
 import 'package:swiftie_quiz/ui/overlays/update_badge.dart';
 import 'package:swiftie_quiz/ui/screens/album_grid.dart';
@@ -283,6 +284,19 @@ class _GameShellState extends ConsumerState<_GameShell> {
     GamePhase.together => SnowFigureSize.none,
   };
 
+  static SnowFigureSize _buildsFor(GamePhase phase) => switch (phase) {
+    GamePhase.together => SnowFigureSize.none,
+    GamePhase.playing => SnowFigureSize.small,
+    GamePhase.nickname ||
+    GamePhase.menu ||
+    GamePhase.albumSelect ||
+    GamePhase.setup ||
+    GamePhase.lyricsLoading ||
+    GamePhase.roundSummary ||
+    GamePhase.recordShelf ||
+    GamePhase.settings => SnowFigureSize.large,
+  };
+
   @override
   Widget build(BuildContext context) {
     final screen = ref.watch(
@@ -298,8 +312,9 @@ class _GameShellState extends ConsumerState<_GameShell> {
           screen: _screenFor(screen.phase, screen.quizType),
           belowDialog: const AchievementToasts(),
         ),
-        above: const [MisuHost(), ToastHost()],
+        above: const [MisuHost(), ToastHost(), SeasonInvite()],
         figures: _figuresFor(screen.phase),
+        builds: _buildsFor(screen.phase),
         invites: screen.phase == GamePhase.menu,
       ),
     );
