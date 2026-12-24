@@ -22,3 +22,8 @@ updates:
     groups:
       pub-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: window_manager
+        versions: [">=0.6.0"]
+      - dependency-name: screen_retriever
+        versions: [">=0.3.0"]

@@ -4,6 +4,19 @@ All notable changes to Swiftie Quiz are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-24
+
+### Added
+- Winter has arrived. Snow falls through the app, settles on the menu, the record and the answers, and piles up along the bottom of the window, where a snowman and a snow Misu dressed for tonight's era stand in it. Brush the snow with your cursor or shake the window to send it flying.
+- Snowballs. Press and hold on snow or an empty spot to pack one, then flick it. Hit Misu and he throws one back, but never while a question is waiting for your answer.
+- Seasonal effects, a new switch in Settings, turns the snow and any later festive touches on or off. Left on, winter stays until the middle of February and then melts away by March.
+
+### Changed
+- The app is now built with Flutter 3.50, the newest version of the toolkit behind it.
+
+### Fixed
+- On macOS, letters could turn into striped blocks when a screen opened while the graphics chip was busy. They now stay readable.
+
 ## [0.5.6] - 2026-12-23
 
 ### Fixed

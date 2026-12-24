@@ -169,7 +169,7 @@ void main() {
       }
     });
 
-    test('every Flutter setup pins Flutter 3.47.5 stable', () {
+    test('every Flutter setup pins Flutter 3.50.4 stable', () {
       for (final workflow in [ci, release]) {
         final setups = [
           for (final entry in jobsOf(workflow).values)
@@ -179,7 +179,7 @@ void main() {
         expect(setups, isNotEmpty);
         for (final setup in setups) {
           final settings = setup['with'] as YamlMap;
-          expect(settings['flutter-version'], '3.47.5');
+          expect(settings['flutter-version'], '3.50.4');
           expect(settings['channel'], 'stable');
         }
       }

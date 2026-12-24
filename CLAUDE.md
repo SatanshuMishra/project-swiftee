@@ -4,7 +4,7 @@ Project Swiftie (formerly Swiftie Quiz): Flutter desktop trivia game for macOS a
 (Dart, Riverpod) using public Deezer and LRCLIB APIs. No user PII, no auth.
 
 ## Stack
-Flutter 3.47.5 · Dart 3.13 · Riverpod 3 · flutter_soloud · flutter_svg · window_manager · http
+Flutter 3.50.4 · Dart 3.14 · Riverpod 3 · flutter_soloud · flutter_svg · window_manager · http
 flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 
 ## Commands
@@ -51,6 +51,7 @@ flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 | Change the era and release picker | lib/ui/screens/album_grid.dart + Catalogue.releases in lib/domain/models/catalogue.dart + lib/domain/engine/release_search.dart + docs/decisions/2026-10-06-release-picker.md |
 | Change which versions a sound game plays | lib/domain/engine/version_filter.dart + lib/ui/widgets/version_choices.dart (used by lib/ui/screens/setup_screen.dart and lib/ui/screens/together/host_room_screen.dart) + docs/decisions/2026-10-06-release-picker.md |
 | Change a Deezer or LRCLIB call  | lib/data/catalog/deezer_client.dart or lib/data/lyrics/lrclib_client.dart + providers in lib/state/providers.dart |
+| Upgrade Flutter or the window packages | pubspec.yaml + the flutter-version pins in .github/workflows/ + test/tool/workflows_test.dart + docs/decisions/2026-12-24-flutter-3-50.md |
 | Change which certificates the app trusts | lib/services/network/bundled_roots.dart + assets/certs/cacert.pem + docs/decisions/2026-10-07-windows-trusted-roots.md |
 | Change how album covers load, ship or are kept | lib/data/covers/ + lib/ui/kit/cover_picture.dart + lib/state/covers.dart + tool/catalog/bundle_covers.dart + docs/decisions/2026-10-07-bundled-covers.md |
 | Change the updater              | lib/services/updater/ (protocol) + lib/state/updater_controller.dart (schedule and states) |

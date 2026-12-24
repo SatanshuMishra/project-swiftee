@@ -4,7 +4,7 @@ Project Swiftie (formerly Swiftie Quiz): Flutter desktop trivia game for macOS a
 (Dart, Riverpod) using public Deezer and LRCLIB APIs. No user PII, no auth.
 
 ## Stack
-Flutter 3.47.5 · Dart 3.13 · Riverpod 3 · flutter_soloud · flutter_svg · window_manager · http
+Flutter 3.50.4 · Dart 3.14 · Riverpod 3 · flutter_soloud · flutter_svg · window_manager · http
 flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 
 ## Commands
