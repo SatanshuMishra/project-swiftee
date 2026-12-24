@@ -1,7 +1,7 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
-Status: active
-Updated: 2026-12-24T00:03:02.992Z
-Next ids: c6 D15 R4 S2
+Status: parked
+Updated: 2026-12-24T00:37:48.515Z
+Next ids: c6 D15 R4 S3
 
 ## Goal
 
@@ -13,15 +13,17 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 - [x] c2 One Settings switch turns every seasonal effect off and on and is remembered evidence: on a Mac test machine the switch removed and returned the snow and its value was kept in the save over a restart; test/ui/screens/settings_seasonal_test.dart passes
 - [ ] c3 Snow never settles where an earlier screen's edges were, pushing snow feels natural, and a shake never stops the snowfall
 - [ ] c4 Measured cost stays within the budget the spec sets on macOS and Windows
-- [ ] c5 A pull request is open and ready for the user to merge
+- [x] c5 A pull request is open and ready for the user to merge evidence: https://github.com/SatanshuMishra/project-swiftee/pull/92 is open, not a draft
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final commit. The independent check's six reported faults are fixed and are rows of the table test. No pull request is open yet.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final code. The pull request waits for the user, who checks a real Mac and a Windows PC before releasing.
 
 ## Next step
 
-Release the Mac test machine after a last look at the final build, push the branch, then render the text from pr.json in the scratchpad folder and open the feature pull request.
+Wait for the user to check the build on a real Mac and a Windows PC and merge pull request 92; once it is merged, fast-forward main and clean up the worktree and scratch copies.
+
+Needs: R1, R2, R3.
 
 ## Decisions in force
 
@@ -44,11 +46,12 @@ Release the Mac test machine after a last look at the final build, push the bran
 
 - R1 Processor use on a Mac is measured only in a test copy of the app, 8.9% of one core at rest against a limit of 10%, so the finished app needs its own measurement before release.
 - R2 Nothing is tried on Windows: neither the cost nor whether the window reports its place while it is dragged. The user tries the build on a real Windows PC before releasing.
-- R3 Letters turn into striped blocks in most snowy launches on the Mac test machine, clear with the effects off; no real Mac has confirmed whether it is only the test machine's graphics, so one must be checked before release. Bears on c1.
+- R3 Letters can still turn into striped blocks at launch on the Mac test machine: 6 of 33 launches with snow, all in one run, and none of 33 without. No real Mac is checked, so one must be before release. Bears on c1.
 
 ## Settled, do not reopen
 
 - S1 Drawing all settled snow on one layer above the app, from positions measured once, failed in the prototype: snow showed over the album cover and floated where the record was not. Settled snow must be drawn as part of the thing it lies on.
+- S2 Drawing the flake picture off screen with toImageSync while the first letters load scrambled the letters in every launch of a side-by-side count; the pixels are worked out in Dart and uploaded whole instead.
 
 ## Where the details live
 
