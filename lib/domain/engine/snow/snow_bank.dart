@@ -13,13 +13,6 @@ final class LooseSnow {
 
 typedef _WavePhases = ({double a, double b, double c});
 
-typedef _Pile = ({
-  double laid,
-  double offLeft,
-  double offRight,
-  int peakColumn,
-});
-
 class SnowBank {
   SnowBank({required this.shape, required double cap, math.Random? random})
     : cap = _validCap(cap),
@@ -33,23 +26,37 @@ class SnowBank {
   static const double _wideMoundStretch = 0.5;
   static const double _roundHoldingShare = 0.9;
   static const double _earDip = 0.15;
-  static const double _slumpsPerSecond = 30;
-  static const double _slumpShare = 0.24;
-  static const double _slumpStep = 1.5;
-  static const double _groundSlumpStep = 0.9;
-  static const double _spillPerSecond = 0.5;
-  static const double _sinkPerSecond = 0.25;
-  static const double _groundSinkPerSecond = 0.5;
-  static const double _sweptStaysOpen = 1;
   static const double _settledAfter = 0.5;
+  static const double _finished = 0.02;
+  static const int _landingReach = 4;
+  static const double _arrivalPerSecond = 1.6;
+  static const int _slopePasses = 2;
+  static const double _slopeShare = 0.25;
+  static const double _groundSlope = 2.1;
+  static const double _edgeSlope = 1.5;
+  static const double _sinksAbove = 1.15;
+  static const double _sinkPerSecond = 0.05;
+  static const double _endRoom = 1.6;
   static const double _brushStep = 3;
   static const double _brushDepthUnderEdge = 9;
-  static const int _brushReach = 7;
-  static const int _narrowBrushReach = 4;
+  static const int _groundBrushReach = 6;
+  static const int _edgeBrushReach = 4;
+  static const double _brushGrip = 0.85;
   static const double _stillSpeed = 150;
   static const double _throwingSpeed = 1400;
   static const double _mostThrown = 0.6;
   static const double _straightUpOrDown = 0.2;
+  static const int _groundPileColumns = 16;
+  static const int _edgePileColumns = 9;
+  static const double _groundPileGrowth = 1.12;
+  static const double _groundPileRoom = 4;
+  static const double _edgePileGrowth = 1.4;
+  static const double _edgePileRoom = 1.5;
+  static const double _carriedShare = 0.35;
+  static const double _carriedFadePerSecond = 3;
+  static const double _groundLooseKeeps = 0.35;
+  static const double _rollReach = 0.94;
+  static const double _rollPerSecond = 18;
   static const double _mostSloshed = 0.42;
   static const double _fullSloshPush = 16;
   static const double _farSloshPush = 8;
@@ -62,15 +69,18 @@ class SnowBank {
   double _width = 0;
   double _visibleFrom = 0;
   int _columns = 0;
+  int _revision = 0;
   Float32List _depths = Float32List(0);
+  Float32List _incoming = Float32List(0);
   Float32List _shares = Float32List(0);
-  Float32List _openFor = Float32List(0);
   Float32List _scratch = Float32List(0);
   Float32List? _reference;
   double _heldFor = 0;
-  double _slumpClock = 0;
+  double _carried = 0;
 
   double get width => _width;
+
+  int get revision => _revision;
 
   double get amount {
     var sum = 0.0;
@@ -81,6 +91,8 @@ class SnowBank {
   }
 
   double get _columnWidth => _columns == 0 ? 0 : _width / _columns;
+
+  bool get _onGround => shape == SnowShape.ground;
 
   void resize(double width, {double visibleFrom = 0}) {
     if (!width.isFinite || width < 0) {
@@ -94,22 +106,29 @@ class SnowBank {
       throw ArgumentError.value(visibleFrom, 'visibleFrom', 'must be finite');
     }
     final reference = _reference ?? Float32List.fromList(_depths);
+    final oldDepths = _depths;
+    final oldIncoming = _incoming;
     final columns = width > 0 ? (width / _pixelsPerColumn).ceil() : 0;
     _width = width;
     _visibleFrom = visibleFrom;
     _columns = columns;
     _depths = Float32List(columns);
+    _incoming = Float32List(columns);
     _shares = Float32List(columns);
-    _openFor = Float32List(columns);
     _scratch = Float32List(columns);
     _heldFor = 0;
     _coverReference(reference);
     _reference = reference;
     for (var j = 0; j < columns; j++) {
       if (_visible(j)) {
+        final share = (j + 0.5) / columns;
         _shares[j] = _shareOf(j);
-        _depths[j] = _sample(reference, (j + 0.5) / columns);
+        _depths[j] = _sample(reference, share);
+        _incoming[j] = _sample(oldIncoming, share);
       }
+    }
+    if (_differs(oldDepths, _depths)) {
+      _revision++;
     }
   }
 
@@ -146,10 +165,17 @@ class SnowBank {
         'must be finite and not below 0',
       );
     }
+    var changed = false;
     for (var j = 0; j < _columns; j++) {
+      final old = _depths[j];
       _depths[j] = _shares[j] * share;
+      _incoming[j] = 0;
+      changed = changed || _depths[j] != old;
     }
     _reference = null;
+    if (changed) {
+      _revision++;
+    }
   }
 
   void add(double x, double amount) {
@@ -166,28 +192,27 @@ class SnowBank {
     if (_columns == 0 || amount == 0) {
       return;
     }
-    final share = x / _width;
-    final depthUnits = amount / _columnWidth;
-    final landed = _spread(_depths, share, depthUnits, _visible);
-    final reference = _reference;
-    if (landed && reference != null) {
-      _spread(
-        reference,
-        share,
-        depthUnits,
-        (k) => _referenceHolds(reference, k),
-      );
+    final centre = _columnAt(x);
+    final first = math.max(0, centre - _landingReach);
+    final last = math.min(_columns - 1, centre + _landingReach);
+    var room = 0.0;
+    for (var j = first; j <= last; j++) {
+      room += _landingRoomAt(j);
+    }
+    if (room <= 0) {
+      return;
+    }
+    final taken = math.min(1.0, amount / _columnWidth / room);
+    for (var j = first; j <= last; j++) {
+      final roomHere = _landingRoomAt(j);
+      if (roomHere > 0) {
+        _incoming[j] += roomHere * taken;
+      }
     }
   }
 
   void settle(double seconds, {double strength = 1}) {
-    if (!seconds.isFinite || seconds < 0) {
-      throw ArgumentError.value(
-        seconds,
-        'seconds',
-        'must be finite and not below 0',
-      );
-    }
+    _checkSeconds(seconds);
     if (!strength.isFinite || strength < 0) {
       throw ArgumentError.value(
         strength,
@@ -195,26 +220,27 @@ class SnowBank {
         'must be finite and not below 0',
       );
     }
-    if (_columns == 0) {
+    if (_columns == 0 || seconds == 0) {
       return;
     }
     _heldFor += seconds;
     if (_heldFor >= _settledAfter) {
       _reference = null;
     }
-    _slumpClock += seconds;
-    final slumps = (_slumpClock * _slumpsPerSecond).floor();
-    _slumpClock -= slumps / _slumpsPerSecond;
-    for (var i = 0; i < slumps; i++) {
-      _slump();
+    var changed = _arrive(1 - math.exp(-_arrivalPerSecond * seconds));
+    for (var pass = 0; pass < _slopePasses; pass++) {
+      changed = _slope() || changed;
     }
-    _spill(1 - math.pow(1 - _spillPerSecond, seconds).toDouble(), strength);
-    final sinkRate = shape == SnowShape.ground
-        ? _groundSinkPerSecond
-        : _sinkPerSecond;
-    _sink(1 - math.pow(1 - sinkRate, seconds).toDouble(), strength);
-    for (var j = 0; j < _columns; j++) {
-      _openFor[j] = math.max(0, _openFor[j] - seconds);
+    changed =
+        _sink(1 - math.exp(-_sinkPerSecond * seconds), strength) || changed;
+    if (!_onGround) {
+      changed = _dropFromEnds(strength) || changed;
+    }
+    final carried = _carried * math.exp(-_carriedFadePerSecond * seconds);
+    _carried = carried < _finished ? 0 : carried;
+    if (changed) {
+      _reference = null;
+      _revision++;
     }
   }
 
@@ -225,23 +251,11 @@ class SnowBank {
     required double toY,
     required double seconds,
   }) {
-    for (final (value, name) in [
-      (fromX, 'fromX'),
-      (fromY, 'fromY'),
-      (toX, 'toX'),
-      (toY, 'toY'),
-    ]) {
-      if (!value.isFinite) {
-        throw ArgumentError.value(value, name, 'must be finite');
-      }
-    }
-    if (!seconds.isFinite || seconds < 0) {
-      throw ArgumentError.value(
-        seconds,
-        'seconds',
-        'must be finite and not below 0',
-      );
-    }
+    _checkFinite(fromX, 'fromX');
+    _checkFinite(fromY, 'fromY');
+    _checkFinite(toX, 'toX');
+    _checkFinite(toY, 'toY');
+    _checkSeconds(seconds);
     if (_columns == 0) {
       return const [];
     }
@@ -261,12 +275,13 @@ class SnowBank {
     final direction = sideways.abs() < _straightUpOrDown
         ? 0
         : sideways.sign.toInt();
-    final reach = _width < _wideEdge ? _narrowBrushReach : _brushReach;
+    final reach = _onGround ? _groundBrushReach : _edgeBrushReach;
+    final pileColumns = _onGround ? _groundPileColumns : _edgePileColumns;
     final steps = math.max(1, (distance / _brushStep).ceil());
     final columnWidth = _columnWidth;
     final loose = <LooseSnow>[];
-    var pending = 0.0;
-    var lastPile = -1;
+    var carried = _carried;
+    var changed = false;
     for (var s = 1; s <= steps; s++) {
       final px = fromX + dx * s / steps;
       final py = fromY + dy * s / steps;
@@ -280,31 +295,105 @@ class SnowBank {
       }
       final column = _columnAt(px);
       final taken = _take(column, py, reach);
-      _sweep(column);
-      if (taken <= 0 && pending == 0) {
+      if (taken <= 0 && carried <= 0) {
         continue;
       }
-      final carried = pending + taken;
-      final thrown = carried * thrownShare;
-      final piled = carried - thrown;
-      final pile = _lay(column, direction, piled, reach);
-      pending = piled - pile.laid - pile.offLeft - pile.offRight;
-      lastPile = pile.peakColumn;
+      final thrown = taken * thrownShare;
+      final piling = taken - thrown + carried;
+      final laid = _lay(column, direction, piling, pileColumns);
+      final unfit = math.max(0.0, piling - laid);
+      carried = unfit * _carriedShare;
+      changed = changed || taken > 0 || laid > 0;
       if (thrown > 0) {
-        loose.add(LooseSnow(x: px, y: surface, amount: thrown * columnWidth));
+        loose.add(_looseFromBrush(px, thrown * columnWidth));
       }
-      if (pile.offLeft > 0) {
-        loose.add(_looseAt(_leftEnd, pile.offLeft * columnWidth));
-      }
-      if (pile.offRight > 0) {
-        loose.add(_looseAt(_width, pile.offRight * columnWidth));
+      final leaving = unfit - carried;
+      if (leaving > 0) {
+        final ahead = px + direction * (pileColumns + 1) / 2 * columnWidth;
+        loose.add(
+          _looseFromBrush(
+            ahead.clamp(_leftEnd, _width).toDouble(),
+            leaving * columnWidth,
+          ),
+        );
       }
     }
-    if (lastPile >= 0) {
-      _depths[lastPile] += pending;
+    _carried = carried < _finished ? 0 : carried;
+    if (changed) {
       _reference = null;
+      _revision++;
     }
     return List.unmodifiable(loose);
+  }
+
+  double roll({
+    required double x,
+    required double y,
+    required double radius,
+    required double seconds,
+  }) {
+    _checkFinite(x, 'x');
+    _checkFinite(y, 'y');
+    if (!radius.isFinite || radius < 0) {
+      throw ArgumentError.value(
+        radius,
+        'radius',
+        'must be finite and not below 0',
+      );
+    }
+    _checkSeconds(seconds);
+    if (_columns == 0 || radius == 0 || seconds == 0) {
+      return 0;
+    }
+    final share = 1 - math.exp(-_rollPerSecond * seconds);
+    final reach = _rollReach * radius;
+    final columnWidth = _columnWidth;
+    final first = _columnAt(x - reach);
+    final last = _columnAt(x + reach);
+    var taken = 0.0;
+    for (var j = first; j <= last; j++) {
+      final depth = _depths[j];
+      final cx = (j + 0.5) * columnWidth;
+      final offset = cx - x;
+      if (depth <= 0 || offset.abs() > reach) {
+        continue;
+      }
+      final underside = y + math.sqrt(radius * radius - offset * offset);
+      final sunk = underside - (edgeAt(cx) - depth);
+      if (sunk <= 0) {
+        continue;
+      }
+      _depths[j] = depth - _eased(math.min(depth, sunk), share);
+      taken += depth - _depths[j];
+    }
+    if (taken > 0) {
+      _reference = null;
+      _revision++;
+    }
+    return taken * columnWidth;
+  }
+
+  void raise(double share) {
+    if (!share.isFinite || share < 0) {
+      throw ArgumentError.value(
+        share,
+        'share',
+        'must be finite and not below 0',
+      );
+    }
+    var changed = false;
+    for (var j = 0; j < _columns; j++) {
+      final floor = _shares[j] * share;
+      if (_depths[j] < floor) {
+        final old = _depths[j];
+        _depths[j] = floor;
+        changed = changed || _depths[j] != old;
+      }
+    }
+    if (changed) {
+      _reference = null;
+      _revision++;
+    }
   }
 
   List<LooseSnow> slosh(double push) {
@@ -341,10 +430,15 @@ class SnowBank {
         }
       }
     }
+    var changed = false;
     for (var j = 0; j < _columns; j++) {
+      changed = changed || _depths[j] != _scratch[j];
       _depths[j] = _scratch[j];
     }
     _reference = null;
+    if (changed) {
+      _revision++;
+    }
     final leaving = offLeft + offRight;
     if (leaving <= 0) {
       return const [];
@@ -383,6 +477,9 @@ class SnowBank {
       }
     }
     _reference = null;
+    if (loose.isNotEmpty) {
+      _revision++;
+    }
     return List.unmodifiable(loose);
   }
 
@@ -391,12 +488,50 @@ class SnowBank {
   LooseSnow _looseAt(double x, double amount) =>
       LooseSnow(x: x, y: edgeAt(x) - depthAt(x), amount: amount);
 
+  LooseSnow _looseFromBrush(double x, double amount) => _onGround
+      ? LooseSnow(
+          x: x,
+          y: edgeAt(x) - depthAt(x),
+          amount: amount * _groundLooseKeeps,
+        )
+      : LooseSnow(x: x, y: edgeAt(x) + _brushDepthUnderEdge, amount: amount);
+
   bool _visible(int j) => (j + 0.5) * _columnWidth >= _visibleFrom;
 
   bool _holds(int j) => j >= 0 && j < _columns && _visible(j);
 
+  bool _rests(int j) => j >= 0 && j < _columns && _shares[j] > 0;
+
   int _columnAt(double x) =>
       (x / _columnWidth).floor().clamp(0, _columns - 1).toInt();
+
+  double _landingRoomAt(int j) =>
+      math.max(0, _shares[j] - _depths[j] - _incoming[j]);
+
+  double _pileLimitAt(int j) => _onGround
+      ? _groundPileGrowth * _shares[j] + _groundPileRoom
+      : _edgePileGrowth * _shares[j] + _edgePileRoom;
+
+  static double _eased(double remaining, double share) {
+    final moving = remaining * share;
+    return remaining - moving < _finished ? remaining : moving;
+  }
+
+  static void _checkFinite(double value, String name) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(value, name, 'must be finite');
+    }
+  }
+
+  static void _checkSeconds(double seconds) {
+    if (!seconds.isFinite || seconds < 0) {
+      throw ArgumentError.value(
+        seconds,
+        'seconds',
+        'must be finite and not below 0',
+      );
+    }
+  }
 
   double _shareOf(int j) {
     final u = (j + 0.5) / _columns;
@@ -445,34 +580,16 @@ class SnowBank {
   bool _referenceHolds(Float32List reference, int k) =>
       _width <= 0 || (k + 0.5) / reference.length >= _visibleFrom / _width;
 
-  bool _spread(
-    Float32List into,
-    double share,
-    double depthUnits,
-    bool Function(int) holds,
-  ) {
-    final columns = into.length;
-    if (columns == 0) {
-      return false;
+  static bool _differs(Float32List a, Float32List b) {
+    if (a.length != b.length) {
+      return true;
     }
-    final centre = (share * columns).floor().clamp(0, columns - 1).toInt();
-    var weights = 0.0;
-    for (var k = -3; k <= 3; k++) {
-      final j = centre + k;
-      if (j >= 0 && j < columns && holds(j)) {
-        weights += 4 - k.abs();
+    for (var j = 0; j < a.length; j++) {
+      if (a[j] != b[j]) {
+        return true;
       }
     }
-    if (weights == 0) {
-      return false;
-    }
-    for (var k = -3; k <= 3; k++) {
-      final j = centre + k;
-      if (j >= 0 && j < columns && holds(j)) {
-        into[j] += depthUnits * (4 - k.abs()) / weights;
-      }
-    }
-    return true;
+    return false;
   }
 
   static double _sample(Float32List depths, double share) {
@@ -500,98 +617,88 @@ class SnowBank {
     return sum;
   }
 
-  void _slump() {
-    final step = shape == SnowShape.ground ? _groundSlumpStep : _slumpStep;
+  bool _arrive(double share) {
+    var changed = false;
+    for (var j = 0; j < _columns; j++) {
+      final coming = _incoming[j];
+      if (coming <= 0) {
+        continue;
+      }
+      final arriving = _eased(coming, share);
+      _depths[j] += arriving;
+      _incoming[j] = arriving == coming ? 0 : coming - arriving;
+      changed = true;
+    }
+    return changed;
+  }
+
+  bool _slope() {
+    final limit = _onGround ? _groundSlope : _edgeSlope;
     for (var j = 0; j < _columns; j++) {
       _scratch[j] = 0;
     }
+    var moved = false;
     for (var j = 0; j + 1 < _columns; j++) {
       if (_shares[j] <= 0 || _shares[j + 1] <= 0) {
         continue;
       }
       final difference = _depths[j] - _depths[j + 1];
-      if (difference > step && _openFor[j + 1] <= 0) {
-        final moved = _slumpShare * (difference - step);
-        _scratch[j] -= moved;
-        _scratch[j + 1] += moved;
-      } else if (difference < -step && _openFor[j] <= 0) {
-        final moved = _slumpShare * (-difference - step);
-        _scratch[j] += moved;
-        _scratch[j + 1] -= moved;
+      final giving = _slopeShare * (difference.abs() - limit);
+      if (giving < _finished) {
+        continue;
+      }
+      final toRight = difference > 0 ? giving : -giving;
+      _scratch[j] -= toRight;
+      _scratch[j + 1] += toRight;
+      moved = true;
+    }
+    if (moved) {
+      for (var j = 0; j < _columns; j++) {
+        _depths[j] += _scratch[j];
       }
     }
-    for (var j = 0; j < _columns; j++) {
-      _depths[j] += _scratch[j];
-    }
+    return moved;
   }
 
-  double _roomAt(int j, double strength) {
-    if (j < 0 || j >= _columns || _shares[j] <= 0 || _openFor[j] > 0) {
-      return 0;
-    }
-    return math.max(0, _shares[j] * strength - _depths[j]);
-  }
-
-  void _spill(double share, double strength) {
-    if (share <= 0) {
-      return;
-    }
-    var room = 0.0;
+  bool _sink(double share, double strength) {
+    var changed = false;
     for (var j = 0; j < _columns; j++) {
-      room += _roomAt(j, strength);
-    }
-    for (var i = 0; i < _columns && room > 0; i++) {
-      final excess = _depths[i] - _shares[i] * strength;
+      final limit = _sinksAbove * _shares[j] * strength;
+      final excess = _depths[j] - limit;
       if (excess <= 0) {
         continue;
       }
-      var moving = excess * share;
-      for (var k = 1; moving > 0 && (i - k >= 0 || i + k < _columns); k++) {
-        final left = _roomAt(i - k, strength);
-        final right = _roomAt(i + k, strength);
-        if (left <= 0 && right <= 0) {
-          continue;
-        }
-        var toLeft = math.min(left, moving / 2);
-        final toRight = math.min(right, moving - toLeft);
-        toLeft = math.min(left, moving - toRight);
-        if (toLeft > 0) {
-          _depths[i - k] += toLeft;
-        }
-        if (toRight > 0) {
-          _depths[i + k] += toRight;
-        }
-        _depths[i] -= toLeft + toRight;
-        moving -= toLeft + toRight;
-        room -= toLeft + toRight;
-      }
+      final old = _depths[j];
+      _depths[j] = old - _eased(excess, share);
+      changed = changed || _depths[j] != old;
     }
+    return changed;
   }
 
-  void _sink(double share, double strength) {
-    if (share <= 0) {
-      return;
+  bool _dropFromEnds(double strength) {
+    var first = 0;
+    while (first < _columns && _shares[first] <= 0) {
+      first++;
     }
-    var total = 0.0;
-    var holds = 0.0;
-    var excess = 0.0;
-    for (var j = 0; j < _columns; j++) {
-      final limit = _shares[j] * strength;
-      total += _depths[j];
-      holds += limit;
-      excess += math.max(0, _depths[j] - limit);
+    var last = _columns - 1;
+    while (last > first && _shares[last] <= 0) {
+      last--;
     }
-    final surplus = total - holds;
-    if (surplus <= 0 || excess <= 0) {
-      return;
+    if (first >= _columns) {
+      return false;
     }
-    final sinking = surplus * share / excess;
-    for (var j = 0; j < _columns; j++) {
-      final over = _depths[j] - _shares[j] * strength;
-      if (over > 0) {
-        _depths[j] -= over * sinking;
-      }
+    final droppedFirst = _dropAbove(first, strength);
+    final droppedLast = last != first && _dropAbove(last, strength);
+    return droppedFirst || droppedLast;
+  }
+
+  bool _dropAbove(int j, double strength) {
+    final limit = _shares[j] * strength + _endRoom;
+    if (_depths[j] <= limit) {
+      return false;
     }
+    _depths[j] = limit;
+    return true;
   }
 
   double _take(int column, double cursorY, int reach) {
@@ -601,82 +708,53 @@ class SnowBank {
       if (!_holds(j)) {
         continue;
       }
-      final below = math.max(0, edgeAt((j + 0.5) * _columnWidth) - cursorY);
-      final above = _depths[j] - below;
-      if (above <= 0) {
+      final floor = _onGround
+          ? math.max(0.0, edgeAt((j + 0.5) * _columnWidth) - cursorY)
+          : 0.0;
+      final free = _depths[j] - floor;
+      if (free <= 0) {
         continue;
       }
       final old = _depths[j];
-      _depths[j] = old - above * (1 - k.abs() / (reach + 1));
+      _depths[j] = old - free * _brushGrip * (1 - k.abs() / (reach + 1));
       taken += old - _depths[j];
     }
     return taken;
   }
 
-  void _sweep(int column) {
-    for (var j = column - 1; j <= column + 1; j++) {
-      if (_holds(j)) {
-        _openFor[j] = _sweptStaysOpen;
-      }
+  double _lay(int column, int direction, double units, int pileColumns) {
+    if (units <= 0) {
+      return 0;
     }
+    if (direction == 0) {
+      return _layOneSide(column, -1, units / 2, pileColumns) +
+          _layOneSide(column, 1, units / 2, pileColumns);
+    }
+    return _layOneSide(column, direction, units, pileColumns);
   }
 
-  _Pile _lay(int column, int direction, double units, int reach) {
-    if (units <= 0) {
-      return (laid: 0, offLeft: 0, offRight: 0, peakColumn: column);
+  double _layOneSide(int column, int side, double units, int pileColumns) {
+    var weights = 0.0;
+    for (var j = 1; j <= pileColumns; j++) {
+      weights += math.sin(math.pi * j / (pileColumns + 1));
     }
-    final sides = direction == 0 ? const [-1, 1] : [direction];
-    final perSide = units / sides.length;
     var laid = 0.0;
-    var offLeft = 0.0;
-    var offRight = 0.0;
-    var peakColumn = column;
-    var peakWeight = -1.0;
-    for (final side in sides) {
-      var weights = 0.0;
-      var holdingWeights = 0.0;
-      for (var j = 1; j <= reach; j++) {
-        final weight = math.sin(math.pi * j / (reach + 1));
-        weights += weight;
-        if (_holds(column + side * j)) {
-          holdingWeights += weight;
-        }
-      }
-      final stays = shape == SnowShape.ground;
-      if (stays && holdingWeights == 0) {
-        final old = _depths[column];
-        _depths[column] = old + perSide;
-        laid += _depths[column] - old;
+    for (var j = 1; j <= pileColumns; j++) {
+      final target = column + side * j;
+      if (!_rests(target)) {
         continue;
       }
-      for (var j = 1; j <= reach; j++) {
-        final target = column + side * j;
-        final weight = math.sin(math.pi * j / (reach + 1));
-        if (_holds(target)) {
-          final portion = perSide * weight / (stays ? holdingWeights : weights);
-          final old = _depths[target];
-          _depths[target] = old + portion;
-          laid += _depths[target] - old;
-          if (weight > peakWeight) {
-            peakWeight = weight;
-            peakColumn = target;
-          }
-        } else if (!stays) {
-          final portion = perSide * weight / weights;
-          if (side < 0) {
-            offLeft += portion;
-          } else {
-            offRight += portion;
-          }
-        }
+      final room = _pileLimitAt(target) - _depths[target];
+      if (room <= 0) {
+        continue;
       }
+      final portion =
+          units * math.sin(math.pi * j / (pileColumns + 1)) / weights;
+      final old = _depths[target];
+      _depths[target] = old + math.min(portion, room);
+      laid += _depths[target] - old;
     }
-    return (
-      laid: laid,
-      offLeft: offLeft,
-      offRight: offRight,
-      peakColumn: peakColumn,
-    );
+    return laid;
   }
 
   static double _validCap(double cap) {
