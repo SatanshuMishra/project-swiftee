@@ -29,37 +29,55 @@ bool flightHits(Snowball ball, SnowTarget target) {
 }
 
 void main() {
-  final fullGrip = const SnowballGrip().hold(0.55);
+  final fullGrip = const SnowballGrip().hold(4);
 
-  test('a press gathers a full ball in half a second', () {
-    var grip = const SnowballGrip().hold(0.1);
-    expect(grip.gathering, isFalse);
-    expect(grip.full, isFalse);
+  test('a held ball starts at once and grows from the sky to its largest', () {
+    const fresh = SnowballGrip();
+    expect(fresh.radius, closeTo(SnowballGrip.smallest, 1e-9));
+    expect(fresh.heldFor, 0);
+    expect(fresh.full, isFalse);
 
+    final aSecond = fresh.hold(1);
+    expect(aSecond.area, closeTo(fresh.area + 900, 1e-6));
+    expect(aSecond.heldFor, closeTo(1, 1e-9));
+
+    final weak = fresh.hold(1, strength: 0.5);
+    expect(weak.area, closeTo(fresh.area + 450, 1e-6));
+
+    final rolled = fresh.hold(1, scooped: 300, rolling: true);
+    expect(rolled.area, closeTo(fresh.area + 300, 1e-6));
+    expect(rolled.heldFor, closeTo(1, 1e-9));
+
+    var grip = fresh;
     final radii = <double>[grip.radius];
-    final fulls = <bool>[grip.full];
-    for (var i = 0; i < 27; i++) {
+    for (var i = 0; i < 300; i++) {
       grip = grip.hold(frame);
       radii.add(grip.radius);
-      fulls.add(grip.full);
     }
-
-    expect(grip.gathering, isTrue);
     expect(grip.full, isTrue);
-    expect(grip.radius, closeTo(13, 0.5));
-    expect(fulls.sublist(0, fulls.length - 1), everyElement(isFalse));
-    final growing = radii.sublist(4);
-    for (var i = 1; i < growing.length; i++) {
-      expect(growing[i], greaterThan(growing[i - 1]), reason: 'step $i');
+    expect(grip.radius, closeTo(SnowballGrip.largest, 1e-9));
+    final fullAt = radii.indexWhere(
+      (radius) => radius >= SnowballGrip.largest - 1e-9,
+    );
+    expect(fullAt * frame, inInclusiveRange(3.5, 4.2));
+    for (var i = 1; i <= fullAt; i++) {
+      expect(radii[i], greaterThan(radii[i - 1]), reason: 'frame $i');
     }
 
-    final plain = const SnowballGrip().hold(0.3);
-    final scooping = const SnowballGrip().hold(0.3, scooped: 8);
-    expect(scooping.radius, greaterThan(plain.radius));
+    expect(
+      fresh.hold(0.5, scooped: 100000).radius,
+      closeTo(SnowballGrip.largest, 1e-9),
+    );
   });
 
   test('a flick throws the ball the way it was flicked', () {
-    final ball = fullGrip.release(x: 100, y: 600, vx: 900, vy: -500)!;
+    final ball = fullGrip.release(
+      x: 100,
+      y: 600,
+      vx: 900,
+      vy: -500,
+      peak: 1100,
+    )!;
 
     expect(
       degrees(
@@ -80,12 +98,44 @@ void main() {
     expect(heights.indexOf(highest), inExclusiveRange(0, heights.length - 1));
   });
 
-  test('a ball let go without a flick crumbles', () {
-    expect(fullGrip.release(x: 100, y: 300, vx: 60, vy: 0), isNull);
-    expect(
-      const SnowballGrip().hold(0.1).release(x: 100, y: 300, vx: 900, vy: 0),
-      isNull,
-    );
+  test('a drop leaves no faster than 90 across and never upwards', () {
+    final shoved = fullGrip.release(
+      x: 100,
+      y: 300,
+      vx: 1000,
+      vy: 0,
+      peak: 200,
+    )!;
+    expect(shoved.thrown, isFalse);
+    expect(shoved.vx, 90);
+
+    final backwards = fullGrip.release(
+      x: 100,
+      y: 300,
+      vx: -1000,
+      vy: 0,
+      peak: 200,
+    )!;
+    expect(backwards.vx, -90);
+
+    final lifted = fullGrip.release(
+      x: 100,
+      y: 300,
+      vx: 0,
+      vy: -300,
+      peak: 300,
+    )!;
+    expect(lifted.thrown, isFalse);
+    expect(lifted.vy, 0);
+
+    final pushedDown = fullGrip.release(
+      x: 100,
+      y: 300,
+      vx: 0,
+      vy: 300,
+      peak: 300,
+    )!;
+    expect(pushedDown.vy, closeTo(60, 1e-9));
   });
 
   test('aim help bends only a near throw', () {
@@ -98,16 +148,23 @@ void main() {
       width: 72,
       height: 62,
     );
-    const eightDegrees = 8 * math.pi / 180;
+    const sixteenDegrees = 16 * math.pi / 180;
 
-    for (final offLine in [-eightDegrees, eightDegrees]) {
+    for (final offLine in [-sixteenDegrees, sixteenDegrees]) {
       final (vx, vy) = flickAt(1000, offLine);
-      final unaided = fullGrip.release(x: startX, y: startY, vx: vx, vy: vy)!;
+      final unaided = fullGrip.release(
+        x: startX,
+        y: startY,
+        vx: vx,
+        vy: vy,
+        peak: 1000,
+      )!;
       final aided = fullGrip.release(
         x: startX,
         y: startY,
         vx: vx,
         vy: vy,
+        peak: 1000,
         targets: const [target],
       )!;
 
@@ -129,6 +186,7 @@ void main() {
       y: startY,
       vx: wideX,
       vy: wideY,
+      peak: 1000,
       targets: const [target],
     )!;
     expect(
