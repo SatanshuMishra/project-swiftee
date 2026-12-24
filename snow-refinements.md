@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-24T22:21:12.509Z
+Updated: 2026-12-24T22:21:33.251Z
 Next ids: c1 D2 R4 S1
 
 ## Goal
@@ -11,11 +11,13 @@ Make the winter snow look, work and feel the way the owner wants after 0.6.0: se
 
 ## Where things stand
 
-Grounding is done and the causes are known: settled snow is redrawn only four times a second (SnowScene.tellEvery 0.25), a swept gap refills from the piles beside it (_slump, _spill), and the floor plough stacks everything into the 21 pixels ahead with no height limit (SnowBank.brush, _lay). A clickable prototype of the proposed behaviour is built and passes its hidden-browser check. The interview round (intent plus the first frontier round, with lighthouse's Windows fact) has been sent to the owner and is waiting for answers.
+Grounding is done and the causes are known: settled snow is redrawn only four times a second (SnowScene.tellEvery 0.25), a swept gap refills from the piles beside it (_slump, _spill), and the floor plough stacks everything into the 21 pixels ahead with no height limit (SnowBank.brush, _lay). A clickable prototype of the proposed behaviour is built, passes its hidden-browser check and holds the owner's two refinements (a ball dropped on the snow-Misu hits him; his shade runs in one line). The owner answered the interview (yes to all, Windows testing on the real PC over Tailscale) and approved the read-back on 2026-12-24. The interphase package is handed off: 19 checks, 9 Steps in one part, a glossary update and ADR 0003. pipeline setup cut the FEATURE branch feat/snow-refinements and wrote the run home ~/.mitosis/project-swiftee/snow-refinements/.
 
 ## Next step
 
-Read the owner's answers to the interview round, save each to docs/specs/snow-refinements.decisions.md and the record, save the lighthouse answer with lighthouse answer and rerun readiness, then carry interphase through its Steps design and the read-back.
+Start the pipeline drive for slug snow-refinements and wait for it to rest; when it rests, run both editions (an isolated Mac copy, and the CI Windows build on the owner's Windows PC over Tailscale) against the prototype and measure the processor budgets before calling the pull request ready.
+
+Needs: D1, R1.
 
 ## Decisions in force
 
