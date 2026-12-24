@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: parked
-Updated: 2026-12-24T00:37:48.515Z
+Updated: 2026-12-24T01:04:14.917Z
 Next ids: c6 D15 R4 S3
 
 ## Goal
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final code. The pull request waits for the user, who checks a real Mac and a Windows PC before releasing.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final code. The pull request waits for the user, who checks a Windows PC before releasing.
 
 ## Next step
 
-Wait for the user to check the build on a real Mac and a Windows PC and merge pull request 92; once it is merged, fast-forward main and clean up the worktree and scratch copies.
+Wait for the user to try the build on a Windows PC and merge pull request 92; once it is merged, fast-forward main and clean up the worktree, the scratch copies and the leftover com.swiftiequiz.snowtest folder.
 
 Needs: R1, R2, R3.
 
@@ -44,9 +44,9 @@ Needs: R1, R2, R3.
 
 ## Open risks
 
-- R1 Processor use on a Mac is measured only in a test copy of the app, 8.9% of one core at rest against a limit of 10%, so the finished app needs its own measurement before release.
+- R1 On the user's M4 Pro the finished app uses 5% of one core with snow falling on the menu, against a limit of 10%, and about 160 MB more memory. Playing with the snow and the hidden app are not measured. Bears on c4.
 - R2 Nothing is tried on Windows: neither the cost nor whether the window reports its place while it is dragged. The user tries the build on a real Windows PC before releasing.
-- R3 Letters can still turn into striped blocks at launch on the Mac test machine: 6 of 33 launches with snow, all in one run, and none of 33 without. No real Mac is checked, so one must be before release. Bears on c1.
+- R3 Letters can still turn into striped blocks at launch on the Mac test machine: 6 of 33 launches with snow, all in one run, and none of 33 without. The user's M4 Pro was clear in 13 of 13 launches, so the risk left is a very slow graphics chip. Bears on c1.
 
 ## Settled, do not reopen
 
