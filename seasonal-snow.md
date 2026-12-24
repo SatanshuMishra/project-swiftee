@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
-Status: parked
-Updated: 2026-12-24T07:17:35.562Z
+Status: done
+Updated: 2026-12-24T07:17:44.724Z
 Next ids: c6 D15 R6 S3
 
 ## Goal
