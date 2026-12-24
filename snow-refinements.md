@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-24T22:21:33.251Z
+Updated: 2026-12-24T22:21:34.925Z
 Next ids: c1 D2 R4 S1
 
 ## Goal
@@ -15,9 +15,7 @@ Grounding is done and the causes are known: settled snow is redrawn only four ti
 
 ## Next step
 
-Start the pipeline drive for slug snow-refinements and wait for it to rest; when it rests, run both editions (an isolated Mac copy, and the CI Windows build on the owner's Windows PC over Tailscale) against the prototype and measure the processor budgets before calling the pull request ready.
-
-Needs: D1, R1.
+The drive entered plan and runs it next.
 
 ## Decisions in force
 
