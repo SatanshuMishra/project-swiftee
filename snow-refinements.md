@@ -1,7 +1,7 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-24T21:19:55.902Z
-Next ids: c1 D1 R4 S1
+Updated: 2026-12-24T22:21:12.509Z
+Next ids: c1 D2 R4 S1
 
 ## Goal
 
@@ -18,6 +18,8 @@ Grounding is done and the causes are known: settled snow is redrawn only four ti
 Read the owner's answers to the interview round, save each to docs/specs/snow-refinements.decisions.md and the record, save the lighthouse answer with lighthouse answer and rerun readiness, then carry interphase through its Steps design and the read-back.
 
 ## Decisions in force
+
+- D1 hand-off: build the approved snow refinements plan as one feature pull request: Hand the package to the pipeline drive now. The run builds the nine Steps on the FEATURE branch feat/snow-refinements, reviews them, fixes confirmed blockers and opens one pull request; only the owner merges. After the build both editions are run on a Mac copy and on the owner's Windows PC and compared with the prototype before the pull request is called ready.
 
 ## Open risks
 
