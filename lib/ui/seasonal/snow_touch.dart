@@ -40,8 +40,12 @@ SnowSpot spotAt(Iterable<RenderBox> layers, Offset global) {
       if (_isWords(target)) {
         return SnowSpot.words;
       }
-      if (_isScrollbarHit(entry) && _scrollbarTakes(entry, global)) {
-        return SnowSpot.control;
+      if (_isScrollbarHit(entry)) {
+        if (_scrollbarTakes(entry, global)) {
+          return SnowSpot.control;
+        }
+        pastViewport = true;
+        continue;
       }
       if (target is RenderAbstractViewport) {
         pastViewport = true;

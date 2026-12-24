@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -481,6 +481,37 @@ class _Places extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+class _LongPage extends StatelessWidget {
+  const _LongPage();
+
+  static const empty = Offset(820, 400);
+  static const words = Rect.fromLTWH(100, 100, 220, 30);
+  static const button = Offset(160, 220);
+  static const scrollbar = Offset(1020, 60);
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: Padding(
+      padding: EdgeInsets.only(left: words.left, top: words.top, bottom: 1200),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox.fromSize(
+            size: words.size,
+            child: const Text('Placeholder words'),
+          ),
+          SizedBox(height: button.dy - words.bottom - 20),
+          SizedBox(
+            width: 120,
+            height: 40,
+            child: ElevatedButton(onPressed: () {}, child: const Text('Press')),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -1954,6 +1985,45 @@ void main() {
     expect(scene.grip, isNull);
     expect(scene.playerBalls, isEmpty);
   });
+
+  testWidgets(
+    'a ball can be gathered beside the words of a page that scrolls',
+    (tester) async {
+      _sizeWindow(tester, const Size(1024, 800));
+      final container = _container();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        _app(
+          container,
+          const _LongPage(),
+          theme: AppTheme.dark.copyWith(
+            platform: defaultTargetPlatform,
+            scrollbarTheme: const ScrollbarThemeData(
+              thumbVisibility: WidgetStatePropertyAll(true),
+              thickness: WidgetStatePropertyAll(12),
+              crossAxisMargin: 0,
+            ),
+          ),
+        ),
+      );
+      await _snowFor(tester, const Duration(seconds: 1));
+      expect(find.bySubtype<RawScrollbar>(), findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(5, 5));
+      addTearDown(mouse.removePointer);
+      final gathered = [
+        for (final place in [
+          _LongPage.empty,
+          _LongPage.words.center,
+          _LongPage.button,
+          _LongPage.scrollbar,
+        ])
+          await _gathersAt(tester, mouse, place),
+      ];
+      expect(gathered, [true, false, false, false]);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
 
   testWidgets('the cursor is a hand only where a ball can be gathered', (
     tester,
