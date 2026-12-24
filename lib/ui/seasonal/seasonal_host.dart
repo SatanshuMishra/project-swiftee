@@ -28,7 +28,17 @@ import 'package:swiftie_quiz/ui/seasonal/snowman_picture.dart';
 import 'package:swiftie_quiz/ui/theme/app_layout.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 
-enum SnowFigureSize { none, small, large }
+enum SnowFigureSize {
+  none,
+  small,
+  large;
+
+  double get builtScale => switch (this) {
+    SnowFigureSize.none => 0,
+    SnowFigureSize.small => 0.5,
+    SnowFigureSize.large => 1,
+  };
+}
 
 enum _WordsNews { none, changed, missed }
 
@@ -138,6 +148,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   @override
   void didUpdateWidget(SeasonalHost oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _scene?.builtScale = widget.builds.builtScale;
     if (!identical(oldWidget.screen, widget.screen) ||
         oldWidget.figures != widget.figures) {
       _considerWords(_WordsNews.changed);
@@ -195,6 +206,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     }
     final scene = SnowScene(random: ref.read(randomProvider))
       ..strength = season.strength
+      ..builtScale = widget.builds.builtScale
       ..onHit = _hit
       ..begin(gently: _sawSeasonOff && !_reduced);
     _sawSeasonOff = false;
@@ -929,9 +941,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
                           ? _BuiltLayer(
                               scene: scene,
                               eraKey: eraKey,
-                              scale: widget.builds == SnowFigureSize.large
-                                  ? 1
-                                  : 0.5,
+                              scale: widget.builds.builtScale,
                               strength: season?.strength ?? 1,
                             )
                           : const SizedBox.shrink(),

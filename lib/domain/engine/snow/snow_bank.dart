@@ -35,7 +35,7 @@ class SnowBank {
   static const double _groundSlope = 2.1;
   static const double _edgeSlope = 1.5;
   static const double _sinksAbove = 1.15;
-  static const double _sinkPerSecond = 0.05;
+  static const double _sinkPerSecond = _arrivalPerSecond;
   static const double _endRoom = 1.6;
   static const double _brushStep = 3;
   static const double _brushDepthUnderEdge = 9;

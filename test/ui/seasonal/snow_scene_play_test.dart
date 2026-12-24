@@ -101,6 +101,84 @@ void main() {
     expect(toldSteps, greaterThanOrEqualTo(55));
     expect(steepest, lessThanOrEqualTo(0.12));
     expect(steepest, greaterThan(0));
+
+    for (var i = 0; i < _stepsOf(5); i++) {
+      scene.step(_step);
+    }
+    told = 0;
+    for (var i = 0; i < 300; i++) {
+      scene.step(_step);
+    }
+    expect(told, 0, reason: 'the landing never finished');
+
+    const sweepSteps = 49;
+    for (var i = 0; i < sweepSteps; i++) {
+      scene
+        ..brush(
+          from: Offset(100 + 400 * i / sweepSteps, 796),
+          to: Offset(100 + 400 * (i + 1) / sweepSteps, 796),
+          seconds: _step,
+        )
+        ..step(_step);
+    }
+    var thrownLanding = 0;
+    while (scene.flakes.loose > 0) {
+      scene.step(_step);
+      thrownLanding++;
+      expect(
+        thrownLanding,
+        lessThan(_stepsOf(30)),
+        reason: 'thrown snow never landed',
+      );
+    }
+    for (var i = 0; i < _stepsOf(5); i++) {
+      scene.step(_step);
+    }
+    told = 0;
+    for (var i = 0; i < 300; i++) {
+      scene.step(_step);
+    }
+    expect(told, 0, reason: 'the swept ground never stopped changing');
+  });
+
+  test('a quick press leaves the snow as it was', () {
+    for (final (place, letGo) in [
+      (const Offset(500, 400), true),
+      (const Offset(500, 400), false),
+      (const Offset(800, 120), true),
+    ]) {
+      final scene = _scene(wanted: 0, gently: false);
+      addTearDown(scene.dispose);
+      for (var i = 0; i < _stepsOf(6); i++) {
+        scene.step(_step);
+      }
+      final ground = scene.ground.amount;
+      final label = 'at $place, ${letGo ? 'let go' : 'dropped'}';
+
+      scene.startGrip(place);
+      for (var i = 0; i < 6; i++) {
+        scene
+          ..holdGrip(place, _step)
+          ..step(_step);
+      }
+      if (letGo) {
+        expect(
+          scene.releaseGrip(at: place, velocity: Offset.zero, peak: 0),
+          isNull,
+          reason: label,
+        );
+      } else {
+        scene.dropGrip();
+      }
+      for (var i = 0; i < _stepsOf(2); i++) {
+        scene.step(_step);
+        expect(scene.flakes.loose, 0, reason: label);
+      }
+      expect(scene.grip, isNull, reason: label);
+      expect(scene.playerBalls, isEmpty, reason: label);
+      expect(scene.yard.piles, isEmpty, reason: label);
+      expect(scene.ground.amount, ground, reason: label);
+    }
   });
 
   test('snow turned on while the app is open comes in gently', () {

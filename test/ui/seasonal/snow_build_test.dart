@@ -250,9 +250,11 @@ void main() {
     expect(two.balls.first, greaterThan(two.balls.last));
     _expectStacked(two);
 
+    expect(scene.flakes.loose, 0);
     await hand.press(const Offset(700, 300));
     await hand.wait(const Duration(milliseconds: 100));
     await hand.release();
+    expect(scene.flakes.loose, 0);
     await hand.wait(const Duration(seconds: 2));
     expect(scene.yard.piles.map((pile) => (pile.id, pile.x, pile.balls)), [
       (two.id, two.x, two.balls),
@@ -288,6 +290,73 @@ void main() {
     expect(snowman.x, closeTo(300, 1));
     expect(snowman.balls, hasLength(3));
     _expectStacked(snowman);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a half-size snowball is picked up where it is drawn', (
+    tester,
+  ) async {
+    _sizeWindow(tester);
+    final container = _container();
+    addTearDown(container.dispose);
+    final hand = await _hand(tester);
+    await tester.pumpWidget(_app(container));
+    final scene = _sceneOf(tester);
+    await hand.wait(const Duration(seconds: 1));
+    await hand.press(const Offset(300, 400));
+    await hand.wait(const Duration(milliseconds: 1500));
+    await hand.release();
+    await hand.wait(const Duration(seconds: 2));
+    final ball = scene.yard.piles.single;
+
+    await tester.pumpWidget(_app(container, builds: SnowFigureSize.small));
+    final drawn = tester.getRect(find.byType(SnowmanPicture));
+    expect(drawn.height, closeTo(ball.bottom, 0.5));
+
+    await hand.press(Offset(ball.x, drawn.top - 3));
+    await tester.pump();
+    expect(scene.grip!.radius, closeTo(8, 0.01));
+    expect(scene.yard.piles.single.id, ball.id);
+    await hand.release();
+
+    await hand.wait(const Duration(milliseconds: 300));
+    await hand.press(drawn.center);
+    await tester.pump();
+    expect(scene.grip!.radius, closeTo(ball.bottom, 0.5));
+    expect(scene.yard.piles, isEmpty);
+    await hand.release();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a built thing stays on the ground when the ground moves', (
+    tester,
+  ) async {
+    _sizeWindow(tester);
+    final container = _container();
+    addTearDown(container.dispose);
+    final hand = await _hand(tester);
+    await tester.pumpWidget(_app(container));
+    final scene = _sceneOf(tester);
+    await hand.wait(const Duration(seconds: 1));
+    await hand.press(const Offset(500, 600));
+    await hand.wait(const Duration(milliseconds: 1500));
+    await hand.release();
+    await hand.wait(const Duration(seconds: 2));
+    final ball = scene.yard.piles.single;
+    final before = scene.restLineAt(ball.x);
+    expect(tester.getRect(find.byType(SnowmanPicture)).bottom, before);
+
+    await hand.moveTo(Offset(ball.x - 90, 798));
+    for (var i = 1; i <= 30; i++) {
+      await hand.moveTo(Offset(ball.x - 90 + 180 * i / 30, 798));
+      await hand.wait(_frame);
+    }
+    await hand.moveTo(const Offset(500, 300));
+    await hand.wait(const Duration(seconds: 2));
+
+    final after = scene.restLineAt(ball.x);
+    expect(after, isNot(closeTo(before, 0.5)));
+    expect(tester.getRect(find.byType(SnowmanPicture)).bottom, after);
     await tester.pumpWidget(const SizedBox());
   });
 

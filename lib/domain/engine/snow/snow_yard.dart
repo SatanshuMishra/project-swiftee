@@ -218,9 +218,13 @@ final class SnowYard {
   SnowYard _with(List<SnowPile> next, {int? nextId}) =>
       SnowYard._(piles: List.unmodifiable(next), nextId: nextId ?? _nextId);
 
-  SnowMeeting meeting(double x, double radius) {
+  SnowMeeting meeting(double x, double radius, {double drawnAt = 1}) {
     _requireFinite(x, 'x');
     _requirePositive(radius, 'radius');
+    _requireAmount(drawnAt, 'drawnAt');
+    if (drawnAt == 0) {
+      return const SnowMeeting.ground();
+    }
     SnowPile? nearest;
     var nearestDistance = double.infinity;
     for (final pile in piles) {
@@ -228,7 +232,7 @@ final class SnowYard {
         continue;
       }
       final distance = (x - pile.x).abs();
-      final reach = pile.top * _topReach + radius * _ballReach;
+      final reach = pile.top * drawnAt * _topReach + radius * _ballReach;
       if (distance <= reach && distance < nearestDistance) {
         nearest = pile;
         nearestDistance = distance;
@@ -246,11 +250,12 @@ final class SnowYard {
     required double x,
     required double radius,
     required double width,
+    double drawnAt = 1,
   }) {
     _requireFinite(x, 'x');
     _requirePositive(radius, 'radius');
     _requirePositive(width, 'width');
-    final met = meeting(x, radius);
+    final met = meeting(x, radius, drawnAt: drawnAt);
     switch (met) {
       case SnowStack(:final id):
         return _with([

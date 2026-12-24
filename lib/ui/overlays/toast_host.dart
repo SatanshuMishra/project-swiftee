@@ -192,13 +192,10 @@ class ToastCard extends StatelessWidget {
         role: SemanticsRole.status,
         child: tap == null
             ? card
-            : MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: tap,
-                  child: card,
-                ),
+            : Pressable(
+                onPressed: tap,
+                focusRadius: const BorderRadius.all(Radius.circular(radius)),
+                builder: (context, state) => card,
               ),
       ),
     );

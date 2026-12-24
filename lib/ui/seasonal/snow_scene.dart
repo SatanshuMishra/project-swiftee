@@ -273,6 +273,8 @@ final class SnowScene {
   bool _scatterDue = false;
   int _scattered = 0;
   SnowYard _yard = const SnowYard();
+  double _builtScale = 1;
+  List<double> _restLinesTold = const [];
   Offset? _lastThrowSpot;
   int _steps = 0;
   int _cursor = 0;
@@ -327,6 +329,15 @@ final class SnowScene {
   Listenable get yardChanged => _yardChanged;
 
   SnowYard get yard => _yard;
+
+  double get builtScale => _builtScale;
+
+  set builtScale(double value) {
+    if (!value.isFinite || value < 0) {
+      throw ArgumentError.value(value, 'builtScale', 'must be 0 or more');
+    }
+    _builtScale = value;
+  }
 
   double get wanted => _wanted;
 
@@ -592,9 +603,7 @@ final class SnowScene {
       peak: peak,
       targets: targets,
     );
-    if (ball == null) {
-      _burst(at, grip.radius, Offset.zero);
-    } else {
+    if (ball != null) {
       _balls = List.unmodifiable([..._balls, ball]);
     }
     _air.tell();
@@ -737,6 +746,7 @@ final class SnowScene {
     }
     _stepBalls(seconds);
     _stepYard(seconds);
+    _tellIfRestLinesMoved();
     _stepFigures(seconds);
     if (ground.revision != _groundTold) {
       _groundTold = ground.revision;
@@ -1051,12 +1061,14 @@ final class SnowScene {
         return true;
       }
     }
-    for (final pile in _yard.piles) {
-      if (pile.standing && pile.snowman && ball.hits(_pileTarget(pile))) {
-        _yard = _yard.struck(pile.id, ball.vx);
-        _yardChanged.tell();
-        _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
-        return true;
+    if (_builtScale > 0) {
+      for (final pile in _yard.piles) {
+        if (pile.standing && ball.hits(_pileTarget(pile))) {
+          _yard = _yard.struck(pile.id, ball.vx);
+          _yardChanged.tell();
+          _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
+          return true;
+        }
       }
     }
     final groundY =
@@ -1099,7 +1111,7 @@ final class SnowScene {
     if (width <= 0) {
       return ball.y - ball.radius > _size.height;
     }
-    final met = _yard.meeting(ball.x, ball.radius);
+    final met = _yard.meeting(ball.x, ball.radius, drawnAt: _builtScale);
     final restsOn = switch (met) {
       SnowStack(:final id) || SnowHit(:final id) => _pileTop(id),
       SnowGround() => restLineAt(ball.x.clamp(0, width)),
@@ -1113,7 +1125,12 @@ final class SnowScene {
         _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
       case SnowStack():
       case SnowGround():
-        _yard = _yard.landed(x: ball.x, radius: ball.radius, width: width);
+        _yard = _yard.landed(
+          x: ball.x,
+          radius: ball.radius,
+          width: width,
+          drawnAt: _builtScale,
+        );
     }
     _yardChanged.tell();
     return true;
@@ -1122,7 +1139,7 @@ final class SnowScene {
   double _pileTop(int id) {
     for (final pile in _yard.piles) {
       if (pile.id == id) {
-        return restLineAt(pile.x) - pile.height;
+        return restLineAt(pile.x) - pile.height * _builtScale;
       }
     }
     throw StateError('the yard holds no pile $id');
@@ -1130,12 +1147,14 @@ final class SnowScene {
 
   SnowTarget _pileTarget(SnowPile pile) {
     final bottom = restLineAt(pile.x);
+    final radius = pile.bottom * _builtScale;
+    final height = pile.height * _builtScale;
     return SnowTarget(
       id: 'pile',
-      left: pile.x - pile.bottom,
-      top: bottom - pile.height,
-      width: 2 * pile.bottom,
-      height: pile.height,
+      left: pile.x - radius,
+      top: bottom - height,
+      width: 2 * radius,
+      height: height,
     );
   }
 
@@ -1155,12 +1174,16 @@ final class SnowScene {
   }
 
   int? _looseSnowballAt(Offset at) {
+    if (_builtScale == 0) {
+      return null;
+    }
     for (final pile in _yard.piles) {
       if (!pile.standing || pile.snowman) {
         continue;
       }
-      final centre = Offset(pile.x, restLineAt(pile.x) - pile.bottom);
-      if ((at - centre).distance <= pile.bottom) {
+      final radius = pile.bottom * _builtScale;
+      final centre = Offset(pile.x, restLineAt(pile.x) - radius);
+      if ((at - centre).distance <= radius) {
         return pile.id;
       }
     }
@@ -1176,6 +1199,21 @@ final class SnowScene {
     if (wasBusy || yardBusy) {
       _yardChanged.tell();
     }
+  }
+
+  void _tellIfRestLinesMoved() {
+    final piles = _yard.piles;
+    var moved = piles.length != _restLinesTold.length;
+    for (var i = 0; !moved && i < piles.length; i++) {
+      moved = restLineAt(piles[i].x) != _restLinesTold[i];
+    }
+    if (!moved) {
+      return;
+    }
+    _restLinesTold = List.unmodifiable([
+      for (final pile in piles) restLineAt(pile.x),
+    ]);
+    _yardChanged.tell();
   }
 
   double? _roll(Offset at, double radius, double seconds) {

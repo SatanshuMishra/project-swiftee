@@ -207,4 +207,42 @@ void main() {
       expect(snow.y, greaterThanOrEqualTo(9));
     }
   });
+
+  test('a pushed pile stops changing within five seconds', () {
+    for (final (shape, width, cap, y, strength) in [
+      (SnowShape.ground, 1024.0, 30.0, -8.0, 1.0),
+      (SnowShape.ground, 1024.0, 30.0, -2.0, 1.0),
+      (SnowShape.ground, 1024.0, 30.0, -1.0, 0.2),
+      (SnowShape.flat, 300.0, 9.0, -1.0, 1.0),
+      (SnowShape.flat, 300.0, 9.0, -1.0, 0.2),
+      (SnowShape.round, 300.0, 9.0, 40.0, 1.0),
+      (SnowShape.ears, 300.0, 9.0, 20.0, 1.0),
+    ]) {
+      for (final speed in [490.0, 120.0]) {
+        final bank = bankOf(shape, cap: cap, width: width, share: 0.62);
+        final label = '$shape at y $y, strength $strength, speed $speed';
+        for (var i = 0; i < 10 * 60; i++) {
+          bank.settle(frame, strength: strength);
+        }
+        final pushedFrom = bank.revision;
+        push(
+          bank,
+          fromX: width * 0.1,
+          toX: width * 0.6,
+          y: y,
+          speed: speed,
+          settleBetween: true,
+        );
+        expect(bank.revision, greaterThan(pushedFrom), reason: label);
+        for (var i = 0; i < 5 * 60; i++) {
+          bank.settle(frame, strength: strength);
+        }
+        final quietFrom = bank.revision;
+        for (var i = 0; i < 20 * 60; i++) {
+          bank.settle(frame, strength: strength);
+        }
+        expect(bank.revision, quietFrom, reason: label);
+      }
+    }
+  });
 }

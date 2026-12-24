@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,5 +160,61 @@ void main() {
     expect(_settings(still).seasonalEffects, isTrue);
     expect(find.byType(ToastCard), findsNothing);
     await _unmount(tester, still);
+  });
+
+  testWidgets('the invitation is answered from the keyboard', (tester) async {
+    tester.view
+      ..physicalSize = _window
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    bool focusedOnClose() {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      return focused != null &&
+          find
+              .descendant(
+                of: find.byWidget(focused.widget),
+                matching: find.byType(ToastCard),
+              )
+              .evaluate()
+              .isEmpty &&
+          find
+              .ancestor(
+                of: find.byWidget(focused.widget),
+                matching: find.byType(ToastCloseButton),
+              )
+              .evaluate()
+              .isNotEmpty;
+    }
+
+    final accepted = _menuOnChristmasEve();
+    await _pumpBeside(tester, accepted);
+    await tester.pump();
+    await tester.pump(AppMotion.toastSlide);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focusedOnClose(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(_settings(accepted).seasonalEffects, isTrue);
+    expect(_settings(accepted).seasonalAnswers, ['winter']);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ToastCard), findsNothing);
+    await _unmount(tester, accepted);
+
+    final closed = _menuOnChristmasEve();
+    await _pumpBeside(tester, closed);
+    await tester.pump();
+    await tester.pump(AppMotion.toastSlide);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focusedOnClose(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(_settings(closed).seasonalEffects, isFalse);
+    expect(_settings(closed).seasonalAnswers, ['winter-2026']);
+    await _unmount(tester, closed);
   });
 }
