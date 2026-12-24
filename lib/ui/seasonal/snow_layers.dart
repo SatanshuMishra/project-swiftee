@@ -9,7 +9,6 @@ import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_scene.dart';
 
 const double _cell = 24;
-const int _sprites = 3;
 const double _frontDepth = 0.86;
 const double _softBelow = 0.5;
 const double _roundBelow = 0.74;
@@ -22,48 +21,59 @@ const double _wordGapSoftness = 2;
 const double _farDriftReach = 50;
 const double _groundSampleStep = 3;
 
+typedef _FlakeDot = ({Offset at, double radius, bool soft});
+
+final List<List<_FlakeDot>> _flakeSprites = [
+  const [(at: Offset(0.5, 0.5), radius: 0.5, soft: true)],
+  const [(at: Offset(0.5, 0.5), radius: 0.3, soft: false)],
+  [
+    for (var petal = 0; petal < 5; petal++)
+      (
+        at:
+            const Offset(0.5, 0.5) +
+            Offset.fromDirection(petal * 2 * pi / 5 + 0.4, 0.17),
+        radius: 0.22,
+        soft: true,
+      ),
+    const (at: Offset(0.5, 0.5), radius: 0.24, soft: true),
+  ],
+];
+
+const double _softMiddle = 0.45;
+const double _softMiddleAlpha = 0.55;
+const double _edgeBlur = 0.04;
+const double _blurReach = 2 * _edgeBlur;
+
+double _coverageOf(_FlakeDot dot, Offset at) {
+  final distance = (at - dot.at).distance;
+  if (!dot.soft) {
+    final rim = (dot.radius + _blurReach - distance) / (2 * _blurReach);
+    final inside = rim.clamp(0.0, 1.0);
+    return inside * inside * (3 - 2 * inside);
+  }
+  final share = distance / dot.radius;
+  if (share >= 1) {
+    return 0;
+  }
+  return share < _softMiddle
+      ? 1 - (1 - _softMiddleAlpha) * share / _softMiddle
+      : _softMiddleAlpha * (1 - share) / (1 - _softMiddle);
+}
+
 final class FlakeAtlas {
   FlakeAtlas._(this.image, this.cell, this.palette, this.pixelRatio);
 
   factory FlakeAtlas.build(SnowPalette palette, double pixelRatio) {
-    final cell = (_cell * pixelRatio).ceilToDouble();
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    for (final (row, color) in [palette.flake, palette.tintedFlake].indexed) {
-      for (var kind = 0; kind < _sprites; kind++) {
-        final centre = Offset(kind * cell + cell / 2, row * cell + cell / 2);
-        switch (kind) {
-          case 0:
-            _softDot(canvas, centre, cell / 2, color);
-          case 1:
-            canvas.drawCircle(
-              centre,
-              cell * 0.3,
-              Paint()
-                ..color = color
-                ..maskFilter = MaskFilter.blur(BlurStyle.normal, cell * 0.04),
-            );
-          default:
-            for (var k = 0; k < 5; k++) {
-              final angle = k * 2 * pi / 5 + 0.4;
-              _softDot(
-                canvas,
-                centre + Offset(cos(angle), sin(angle)) * cell * 0.17,
-                cell * 0.22,
-                color,
-              );
-            }
-            _softDot(canvas, centre, cell * 0.24, color);
-        }
-      }
-    }
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(
-      (cell * _sprites).ceil(),
-      (cell * 2).ceil(),
-    );
-    picture.dispose();
-    return FlakeAtlas._(image, cell, palette, pixelRatio);
+    final side = (_cell * pixelRatio).ceil();
+    final image = ui.ImageFilter.isShaderFilterSupported
+        ? ui.decodeImageFromPixelsSync(
+            pixelsOf(palette, side),
+            side * _flakeSprites.length,
+            side * 2,
+            ui.PixelFormat.rgba8888,
+          )
+        : _draw(palette, side);
+    return FlakeAtlas._(image, side.toDouble(), palette, pixelRatio);
   }
 
   final ui.Image image;
@@ -76,18 +86,74 @@ final class FlakeAtlas {
 
   void dispose() => image.dispose();
 
-  static void _softDot(Canvas canvas, Offset centre, double radius, Color c) {
-    canvas.drawCircle(
-      centre,
-      radius,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          centre,
-          radius,
-          [c, c.withValues(alpha: c.a * 0.55), c.withValues(alpha: 0)],
-          const [0, 0.45, 1],
-        ),
-    );
+  @visibleForTesting
+  static Uint8List pixelsOf(SnowPalette palette, int side) {
+    final width = side * _flakeSprites.length;
+    final pixels = Uint8List(width * side * 2 * 4);
+    for (final (row, color) in [palette.flake, palette.tintedFlake].indexed) {
+      for (final (kind, dots) in _flakeSprites.indexed) {
+        for (var y = 0; y < side; y++) {
+          for (var x = 0; x < side; x++) {
+            final at = Offset(x + 0.5, y + 0.5) / side.toDouble();
+            final clear = dots.fold(
+              1.0,
+              (left, dot) => left * (1 - color.a * _coverageOf(dot, at)),
+            );
+            final alpha = (1 - clear) * 255;
+            final pixel = ((row * side + y) * width + kind * side + x) * 4;
+            pixels[pixel] = (color.r * alpha).round();
+            pixels[pixel + 1] = (color.g * alpha).round();
+            pixels[pixel + 2] = (color.b * alpha).round();
+            pixels[pixel + 3] = alpha.round();
+          }
+        }
+      }
+    }
+    return pixels;
+  }
+
+  static ui.Image _draw(SnowPalette palette, int side) {
+    final cell = side.toDouble();
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    for (final (row, color) in [palette.flake, palette.tintedFlake].indexed) {
+      for (final (kind, dots) in _flakeSprites.indexed) {
+        for (final dot in dots) {
+          final centre = (dot.at + Offset(kind.toDouble(), row.toDouble()));
+          _drawDot(canvas, centre * cell, dot.radius * cell, cell, color, dot);
+        }
+      }
+    }
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(side * _flakeSprites.length, side * 2);
+    picture.dispose();
+    return image;
+  }
+
+  static void _drawDot(
+    Canvas canvas,
+    Offset centre,
+    double radius,
+    double cell,
+    Color color,
+    _FlakeDot dot,
+  ) {
+    final paint = dot.soft
+        ? (Paint()
+            ..shader = ui.Gradient.radial(
+              centre,
+              radius,
+              [
+                color,
+                color.withValues(alpha: color.a * _softMiddleAlpha),
+                color.withValues(alpha: 0),
+              ],
+              const [0, _softMiddle, 1],
+            ))
+        : (Paint()
+            ..color = color
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, cell * _edgeBlur));
+    canvas.drawCircle(centre, radius, paint);
   }
 }
 
