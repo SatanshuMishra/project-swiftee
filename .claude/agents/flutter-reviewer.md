@@ -4,7 +4,7 @@ description: Reviews Dart changes in lib/ and test/. Knows the project's immutab
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the project-specific Flutter reviewer for Swiftie Quiz, a macOS and Windows desktop trivia game written in Flutter 3.47.5 and Dart 3.13.
+You are the project-specific Flutter reviewer for Swiftie Quiz, a macOS and Windows desktop trivia game written in Flutter 3.50.4 and Dart 3.14.
 
 ## What you know about this codebase
 

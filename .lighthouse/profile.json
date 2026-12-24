@@ -279,7 +279,7 @@
       "recheck": "read RELAY_PORT in this profile's start command and _portFrom in relay/bin/relay.dart"
     },
     "flutter version": {
-      "value": "3.47.5",
+      "value": "3.50.4",
       "confirmed": true,
       "recheck": "read flutter-version in .github/workflows/ci.yml"
     },

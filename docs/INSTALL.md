@@ -137,7 +137,7 @@ telemetry.
 
 ## Building from source
 
-You need Flutter 3.47.5 (Dart 3.13). macOS builds need a Mac with Xcode;
+You need Flutter 3.50.4 (Dart 3.14). macOS builds need a Mac with Xcode;
 Windows builds need Windows with Visual Studio's C++ desktop workload and
 NSIS 3 for the installer.
 

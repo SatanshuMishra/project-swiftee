@@ -63,7 +63,7 @@ their existing install folder (see
 
 ## Development
 
-Flutter 3.47.5 (Dart 3.13), Riverpod 3, flutter_soloud for audio.
+Flutter 3.50.4 (Dart 3.14), Riverpod 3, flutter_soloud for audio.
 Public APIs only (Deezer, LRCLIB) — no auth, no PII.
 
 ```bash
