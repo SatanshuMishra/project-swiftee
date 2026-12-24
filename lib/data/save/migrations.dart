@@ -2,7 +2,7 @@ import 'package:swiftie_quiz/data/save/save_error.dart';
 
 typedef SaveMigration = Map<String, Object?> Function(Map<String, Object?>);
 
-const int currentSaveVersion = 6;
+const int currentSaveVersion = 7;
 
 const Map<int, SaveMigration> _migrations = {
   1: _migrateV1ToV2,
@@ -10,6 +10,7 @@ const Map<int, SaveMigration> _migrations = {
   3: _migrateV3ToV4,
   4: _migrateV4ToV5,
   5: _migrateV5ToV6,
+  6: _migrateV6ToV7,
 };
 
 int? declaredSaveVersion(Map<String, Object?> state) =>
@@ -105,4 +106,15 @@ Map<String, Object?> _migrateV5ToV6(Map<String, Object?> state) => {
       if (!settings.containsKey('saveCovers')) 'saveCovers': false,
     },
   'version': 6,
+};
+
+Map<String, Object?> _migrateV6ToV7(Map<String, Object?> state) => {
+  ...state,
+  if (state['settings'] case final Map<String, Object?> settings)
+    'settings': {
+      ...settings,
+      if (!settings.containsKey('seasonalEffects')) 'seasonalEffects': true,
+      if (!settings.containsKey('seasonalHints')) 'seasonalHints': <Object?>[],
+    },
+  'version': 7,
 };

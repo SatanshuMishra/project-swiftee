@@ -311,23 +311,35 @@ final class _Harness {
     );
     expect(find.byType(UpdateModal), findsOneWidget);
     expect(find.byType(ToastHost), findsOneWidget);
-    final layers = tester
+    final aboveFinder = find
+        .ancestor(of: find.byType(ToastHost), matching: find.byType(Stack))
+        .first;
+    final above = tester.widget<Stack>(aboveFinder).children;
+    expect(above, hasLength(2));
+    expect(above.first, isA<MisuHost>());
+    expect(above.last, isA<ToastHost>());
+    final frame = tester
         .widget<Stack>(
-          find
-              .ancestor(
-                of: find.byType(ToastHost),
-                matching: find.byType(Stack),
-              )
-              .first,
+          find.ancestor(of: aboveFinder, matching: find.byType(Stack)).first,
         )
         .children;
-    expect(layers, hasLength(3));
-    expect(layers.first, isA<UpdateOverlay>());
-    final shell = layers.first as UpdateOverlay;
+    expect(frame.last, same(tester.widget<Stack>(aboveFinder)));
+    final shellLayers = [
+      for (var i = 0; i < frame.length; i++)
+        if (find
+            .descendant(
+              of: find.byWidget(frame[i]),
+              matching: find.byType(UpdateOverlay),
+            )
+            .evaluate()
+            .isNotEmpty)
+          i,
+    ];
+    expect(shellLayers, hasLength(1));
+    expect(shellLayers.single, lessThan(frame.length - 1));
+    final shell = tester.widget<UpdateOverlay>(find.byType(UpdateOverlay));
     expect(shell.screen.runtimeType, screen);
     expect(shell.belowDialog, isA<AchievementToasts>());
-    expect(layers[1], isA<MisuHost>());
-    expect(layers.last, isA<ToastHost>());
     expect(find.byType(AppTitleBar), findsOneWidget);
   }
 

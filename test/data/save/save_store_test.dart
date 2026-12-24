@@ -37,7 +37,7 @@ const String tauriDefaultSaveJson = '''
 
 const String defaultSaveJson = '''
 {
-  "version": 6,
+  "version": 7,
   "achievements": {},
   "stats": {
     "totalCorrect": 0,
@@ -55,7 +55,9 @@ const String defaultSaveJson = '''
     "misuVisits": "sometimes",
     "nickname": null,
     "togetherLink": null,
-    "saveCovers": false
+    "saveCovers": false,
+    "seasonalEffects": true,
+    "seasonalHints": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -146,7 +148,7 @@ void main() {
         expect(p.basename(backups.single.path), fixedBackupName);
         expect(await File(backups.single.path).readAsString(), original);
 
-        expect(await readJson(file), containsPair('version', 6));
+        expect(await readJson(file), containsPair('version', 7));
         expect(
           await store.load(),
           LoadLoaded(progress: progressWithTotalCorrect(7)),
@@ -309,7 +311,7 @@ void main() {
         );
       });
 
-      test('writes the pretty-printed version 6 save shape', () async {
+      test('writes the pretty-printed version 7 save shape', () async {
         await storeFor('save.json').save(defaultProgress);
 
         expect(await fileIn('save.json').readAsString(), defaultSaveJson);

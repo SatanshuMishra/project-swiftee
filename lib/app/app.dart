@@ -31,6 +31,7 @@ import 'package:swiftie_quiz/ui/screens/round_summary_screen.dart';
 import 'package:swiftie_quiz/ui/screens/settings_screen.dart';
 import 'package:swiftie_quiz/ui/screens/setup_screen.dart';
 import 'package:swiftie_quiz/ui/screens/together/together_shell.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_host.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_theme.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
@@ -270,6 +271,18 @@ class _GameShellState extends ConsumerState<_GameShell> {
         GamePhase.together => const TogetherShell(),
       };
 
+  static SnowFigureSize _figuresFor(GamePhase phase) => switch (phase) {
+    GamePhase.menu || GamePhase.roundSummary => SnowFigureSize.large,
+    GamePhase.playing => SnowFigureSize.small,
+    GamePhase.nickname ||
+    GamePhase.albumSelect ||
+    GamePhase.setup ||
+    GamePhase.lyricsLoading ||
+    GamePhase.recordShelf ||
+    GamePhase.settings ||
+    GamePhase.together => SnowFigureSize.none,
+  };
+
   @override
   Widget build(BuildContext context) {
     final screen = ref.watch(
@@ -280,16 +293,14 @@ class _GameShellState extends ConsumerState<_GameShell> {
     return Material(
       color: AppTokens.of(context).bg,
       animationDuration: Duration.zero,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          UpdateOverlay(
-            screen: _screenFor(screen.phase, screen.quizType),
-            belowDialog: const AchievementToasts(),
-          ),
-          const MisuHost(),
-          const ToastHost(),
-        ],
+      child: SeasonalHost(
+        screen: UpdateOverlay(
+          screen: _screenFor(screen.phase, screen.quizType),
+          belowDialog: const AchievementToasts(),
+        ),
+        above: const [MisuHost(), ToastHost()],
+        figures: _figuresFor(screen.phase),
+        invites: screen.phase == GamePhase.menu,
       ),
     );
   }

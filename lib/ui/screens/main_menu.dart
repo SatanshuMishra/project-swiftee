@@ -31,6 +31,7 @@ import 'package:swiftie_quiz/ui/theme/app_layout.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 import 'package:swiftie_quiz/ui/theme/app_type.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 
 final birthdayCardSessionProvider = NotifierProvider<BirthdayCardSession, bool>(
   BirthdayCardSession.new,
@@ -357,7 +358,7 @@ class _BirthdayPrompt extends StatelessWidget {
               alignment: Alignment.bottomCenter,
               duration: AppMotion.duration(context, scaleDuration),
               curve: AppMotion.hoverLiftCurve,
-              child: const CatIcon(height: catHeight),
+              child: const _SnowyCat(height: catHeight),
             ),
             Expanded(
               child: Padding(
@@ -399,6 +400,39 @@ class _BirthdayPrompt extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SnowyCat extends StatelessWidget {
+  const _SnowyCat({required this.height});
+
+  static const double snowCap = 7;
+  static const double headShare = 0.66;
+  static const double headTopShare = 0.033;
+  static const double headDepthShare = 0.2;
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = height / 2;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CatIcon(height: height),
+        Positioned(
+          left: width * (1 - headShare) / 2,
+          top: height * headTopShare,
+          width: width * headShare,
+          height: height * headDepthShare,
+          child: const SnowLedge(
+            shape: SnowShape.ears,
+            cap: snowCap,
+            child: SizedBox.expand(),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -476,6 +510,8 @@ class _TonightsEra extends StatelessWidget {
   static const double sleeveSize = 88;
   static const double discSize = 80;
   static const double discLeft = 44;
+  static const double discSnowCap = 6;
+  static const double sleeveSnowCap = 11;
   static const double discTop = 4;
   static const double labelSize = 28;
   static const double gap = 16;
@@ -509,21 +545,30 @@ class _TonightsEra extends StatelessWidget {
                   Positioned(
                     left: discLeft,
                     top: discTop,
-                    child: VinylDisc(
-                      size: discSize,
-                      labelUrl: coverUrl,
-                      labelColor: placeholder,
-                      labelFraction: labelSize / discSize,
-                      style: discStyle,
+                    child: SnowLedge(
+                      shape: SnowShape.round,
+                      cap: discSnowCap,
+                      visibleFrom: sleeveSize - discLeft,
+                      child: VinylDisc(
+                        size: discSize,
+                        labelUrl: coverUrl,
+                        labelColor: placeholder,
+                        labelFraction: labelSize / discSize,
+                        style: discStyle,
+                      ),
                     ),
                   ),
                   Positioned(
                     left: 0,
                     top: 0,
-                    child: AlbumSleeve(
-                      size: sleeveSize,
-                      coverUrl: coverUrl,
-                      placeholder: placeholder,
+                    child: SnowLedge(
+                      shape: SnowShape.flat,
+                      cap: sleeveSnowCap,
+                      child: AlbumSleeve(
+                        size: sleeveSize,
+                        coverUrl: coverUrl,
+                        placeholder: placeholder,
+                      ),
                     ),
                   ),
                 ],

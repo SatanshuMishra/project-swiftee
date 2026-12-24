@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swiftie_quiz/domain/engine/misu_lines.dart';
+import 'package:swiftie_quiz/domain/engine/season.dart';
 import 'package:swiftie_quiz/domain/models/game_types.dart';
 import 'package:swiftie_quiz/domain/models/progress.dart';
 import 'package:swiftie_quiz/state/attention_controller.dart';
 import 'package:swiftie_quiz/state/edition_provider.dart';
 import 'package:swiftie_quiz/state/game_controller.dart';
+import 'package:swiftie_quiz/state/game_state.dart';
 import 'package:swiftie_quiz/state/providers.dart';
 
 const Object _unchanged = Object();
 
 enum MisuSide { left, right }
+
+enum _SnowStep { reply, throwBack, resume }
 
 final class MisuVisit {
   const MisuVisit({required this.text, required this.side, required this.long});
@@ -35,22 +39,30 @@ final class MisuVisit {
 }
 
 final class MisuState {
-  const MisuState({this.visit, this.greeted = false, this.lastGameRound});
+  const MisuState({
+    this.visit,
+    this.greeted = false,
+    this.lastGameRound,
+    this.thrown = 0,
+  });
 
   final MisuVisit? visit;
   final bool greeted;
   final int? lastGameRound;
+  final int thrown;
 
   MisuState copyWith({
     Object? visit = _unchanged,
     bool? greeted,
     Object? lastGameRound = _unchanged,
+    int? thrown,
   }) => MisuState(
     visit: identical(visit, _unchanged) ? this.visit : visit as MisuVisit?,
     greeted: greeted ?? this.greeted,
     lastGameRound: identical(lastGameRound, _unchanged)
         ? this.lastGameRound
         : lastGameRound as int?,
+    thrown: thrown ?? this.thrown,
   );
 
   @override
@@ -58,15 +70,16 @@ final class MisuState {
       other is MisuState &&
       other.visit == visit &&
       other.greeted == greeted &&
-      other.lastGameRound == lastGameRound;
+      other.lastGameRound == lastGameRound &&
+      other.thrown == thrown;
 
   @override
-  int get hashCode => Object.hash(visit, greeted, lastGameRound);
+  int get hashCode => Object.hash(visit, greeted, lastGameRound, thrown);
 
   @override
   String toString() =>
       'MisuState(visit: $visit, greeted: $greeted, '
-      'lastGameRound: $lastGameRound)';
+      'lastGameRound: $lastGameRound, thrown: $thrown)';
 }
 
 final misuControllerProvider = NotifierProvider<MisuController, MisuState>(
@@ -78,17 +91,24 @@ class MisuController extends Notifier<MisuState> {
   static const Duration longVisitDuration = Duration(seconds: 12);
   static const int oftenRoundGap = 2;
   static const int sometimesRoundGap = 5;
+  static const Duration snowballBeat = Duration(milliseconds: 520);
 
   Timer? _hide;
   bool _covered = false;
   bool _inTogetherGame = false;
   Map<MisuLine, List<int>> _bags = const {};
   Map<MisuLine, int> _last = const {};
+  Timer? _snowTimer;
+  _SnowStep? _snowTimerFor;
+  bool _hintDue = false;
+  MisuSide? _throwFrom;
+  MisuVisit? _snowVisit;
 
   @override
   MisuState build() {
     ref
       ..onDispose(_cancelHide)
+      ..onDispose(_cancelSnowTimer)
       ..listen(attentionProvider, (previous, next) {
         if (next.away && previous?.away != true) {
           _away();
@@ -96,9 +116,22 @@ class MisuController extends Notifier<MisuState> {
         if (previous?.watching != next.watching) {
           _countdown();
         }
-      });
+      })
+      ..listen(gameControllerProvider.select(_snowWatch), (_, _) => _review());
+    listenSelf((previous, next) {
+      if (previous?.visit != next.visit || previous?.greeted != next.greeted) {
+        _review();
+      }
+    });
     return const MisuState();
   }
+
+  static (GamePhase, bool, MisuVisits, bool) _snowWatch(GameState game) => (
+    game.phase,
+    game.questionOpen,
+    game.progress.settings.misuVisits,
+    game.progress.settings.seasonalEffects,
+  );
 
   void greet(DateTime now) {
     if (state.greeted) {
@@ -157,12 +190,42 @@ class MisuController extends Notifier<MisuState> {
     _show(_line(MisuLine.wonTogether), MisuSide.right);
   }
 
+  void snowballHint() {
+    if (_visits == MisuVisits.off || !_seasonalEffects || _hinted) {
+      return;
+    }
+    _hintDue = true;
+    _review();
+  }
+
+  void snowballHit() {
+    final visit = state.visit;
+    if (visit == null || !_seasonalEffects || _replyDue) {
+      return;
+    }
+    _throwFrom = visit.side;
+    dismiss();
+  }
+
+  void snowMisuHit() {
+    if (state.visit != null ||
+        _visits == MisuVisits.off ||
+        !_seasonalEffects ||
+        _held ||
+        !_canDropIn ||
+        _throwFrom != null) {
+      return;
+    }
+    _showSnow(_line(MisuLine.snowCat), MisuSide.right);
+  }
+
   void cover({required bool covered}) {
     if (_covered == covered) {
       return;
     }
     _covered = covered;
     _countdown();
+    _review();
   }
 
   void dismiss() {
@@ -179,7 +242,118 @@ class MisuController extends Notifier<MisuState> {
 
   bool get inTogetherGame => _inTogetherGame;
 
-  void togetherGame({required bool running}) => _inTogetherGame = running;
+  void togetherGame({required bool running}) {
+    if (_inTogetherGame == running) {
+      return;
+    }
+    _inTogetherGame = running;
+    if (running) {
+      _cancelSnowTimer();
+    } else if (_throwFrom != null) {
+      _planSnowStep(_SnowStep.resume);
+    }
+  }
+
+  bool get _seasonalEffects =>
+      ref.read(gameControllerProvider).progress.settings.seasonalEffects;
+
+  bool get _hinted => ref
+      .read(gameControllerProvider)
+      .progress
+      .settings
+      .seasonalHints
+      .contains(SeasonalEvent.winter.name);
+
+  bool get _held =>
+      ref.read(gameControllerProvider).questionOpen ||
+      _covered ||
+      _inTogetherGame;
+
+  bool get _replyDue => _throwFrom != null && (state.visit == null || _held);
+
+  void _review() {
+    final game = ref.read(gameControllerProvider);
+    final settings = game.progress.settings;
+    if (!settings.seasonalEffects ||
+        settings.misuVisits == MisuVisits.off ||
+        game.phase == GamePhase.nickname) {
+      _hintDue = false;
+      _throwFrom = null;
+      _cancelSnowTimer();
+      final visit = state.visit;
+      if (!settings.seasonalEffects && visit != null && visit == _snowVisit) {
+        dismiss();
+      }
+      return;
+    }
+    if (_throwFrom != null) {
+      _planSnowStep(
+        _held
+            ? null
+            : state.visit == null
+            ? _SnowStep.reply
+            : _SnowStep.throwBack,
+      );
+      return;
+    }
+    _cancelSnowTimer();
+    if (_hintDue &&
+        state.visit == null &&
+        state.greeted &&
+        game.phase == GamePhase.menu &&
+        !_covered &&
+        !_inTogetherGame) {
+      _hintDue = false;
+      if (!_hinted) {
+        _showSnow(_line(MisuLine.snowHint), MisuSide.right, long: true);
+        ref
+            .read(gameControllerProvider.notifier)
+            .rememberSeasonalHint(SeasonalEvent.winter.name);
+      }
+    }
+  }
+
+  void _planSnowStep(_SnowStep? next) {
+    if (next != null && next == _snowTimerFor) {
+      return;
+    }
+    _cancelSnowTimer();
+    if (next == null) {
+      return;
+    }
+    _snowTimerFor = next;
+    _snowTimer = Timer(snowballBeat, () {
+      _snowTimer = null;
+      _snowTimerFor = null;
+      _takeSnowStep();
+    });
+  }
+
+  void _takeSnowStep() {
+    final from = _throwFrom;
+    if (from == null || _held) {
+      return;
+    }
+    if (state.visit == null) {
+      _showSnow(_line(MisuLine.snowHit), from);
+    } else {
+      _throwFrom = null;
+      state = state.copyWith(thrown: state.thrown + 1);
+    }
+  }
+
+  void _showSnow(String text, MisuSide side, {bool long = false}) {
+    final visit = MisuVisit(text: text, side: side, long: long);
+    _snowVisit = visit;
+    state = state.copyWith(visit: visit);
+    _countdown();
+  }
+
+  void _cancelSnowTimer() {
+    _snowTimer?.cancel();
+    _snowTimer = null;
+    _snowTimerFor = null;
+  }
 
   bool get _canDropIn =>
       !_inTogetherGame &&

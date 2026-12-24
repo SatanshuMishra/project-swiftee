@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:swiftie_quiz/ui/game/next_prompt.dart';
 import 'package:swiftie_quiz/ui/kit/cover_picture.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 import 'package:swiftie_quiz/ui/theme/app_theme.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 import 'package:swiftie_quiz/ui/theme/app_type.dart';
@@ -31,6 +32,8 @@ class LyricPaper extends StatelessWidget {
       showHint = false;
 
   static const double maxWidth = 440;
+  static const double snowCap = 9;
+  static const double snowInset = 4;
   static const double gap = 14;
   static const double tiltDegrees = -1;
   static const linerPadding = EdgeInsets.fromLTRB(30, 28, 30, 20);
@@ -80,77 +83,87 @@ class LyricPaper extends StatelessWidget {
       color: tokens.paperFg,
     );
     if (kind == LyricPaperKind.quote) {
-      return _Paper(
-        tokens: tokens,
-        padding: quotePadding,
-        shadowOffset: 14,
-        shadowBlur: 32,
-        children: [
-          for (final (index, line) in lines.indexed) ...[
-            if (index > 0) const SizedBox(height: quoteGap),
-            Text('“$line”', style: lineStyle),
+      return SnowLedge(
+        shape: SnowShape.flat,
+        cap: snowCap,
+        inset: snowInset,
+        child: _Paper(
+          tokens: tokens,
+          padding: quotePadding,
+          shadowOffset: 14,
+          shadowBlur: 32,
+          children: [
+            for (final (index, line) in lines.indexed) ...[
+              if (index > 0) const SizedBox(height: quoteGap),
+              Text('“$line”', style: lineStyle),
+            ],
           ],
-        ],
+        ),
       );
     }
     final hint = hintText;
     final title = song;
     final paper = Transform.rotate(
       angle: tiltDegrees * math.pi / 180,
-      child: _Paper(
-        tokens: tokens,
-        padding: linerPadding,
-        shadowOffset: 18,
-        shadowBlur: 40,
-        children: [
-          if (revealed && title != null) ...[
-            RiseIn(
-              duration: headerRise,
-              child: Container(
-                padding: const EdgeInsets.only(bottom: headerPadding),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: headerRule)),
-                ),
-                child: Row(
-                  children: [
-                    _Cover(
-                      size: headerCover,
-                      url: coverUrl,
-                      placeholder: placeholder ?? tokens.card,
-                    ),
-                    const SizedBox(width: headerGap),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: AppType.display(
-                              22,
-                              italic: true,
-                              height: 24 / 22,
-                              color: BrandColors.letterSignature,
-                            ),
-                          ),
-                          if (era case final era?)
-                            Text(
-                              era,
-                              style: AppType.caption.copyWith(color: eraInk),
-                            ),
-                        ],
+      child: SnowLedge(
+        shape: SnowShape.flat,
+        cap: snowCap,
+        inset: snowInset,
+        child: _Paper(
+          tokens: tokens,
+          padding: linerPadding,
+          shadowOffset: 18,
+          shadowBlur: 40,
+          children: [
+            if (revealed && title != null) ...[
+              RiseIn(
+                duration: headerRise,
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: headerPadding),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: headerRule)),
+                  ),
+                  child: Row(
+                    children: [
+                      _Cover(
+                        size: headerCover,
+                        url: coverUrl,
+                        placeholder: placeholder ?? tokens.card,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: headerGap),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: AppType.display(
+                                22,
+                                italic: true,
+                                height: 24 / 22,
+                                color: BrandColors.letterSignature,
+                              ),
+                            ),
+                            if (era case final era?)
+                              Text(
+                                era,
+                                style: AppType.caption.copyWith(color: eraInk),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: gap),
+              const SizedBox(height: gap),
+            ],
+            for (final (index, line) in lines.indexed) ...[
+              if (index > 0) const SizedBox(height: gap),
+              Text(line, style: lineStyle),
+            ],
           ],
-          for (final (index, line) in lines.indexed) ...[
-            if (index > 0) const SizedBox(height: gap),
-            Text(line, style: lineStyle),
-          ],
-        ],
+        ),
       ),
     );
     return ConstrainedBox(

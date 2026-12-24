@@ -60,6 +60,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
   static const String volumeTitle = 'Volume';
   static const String misuTitle = 'Misu visits';
   static const String misuNote = 'How often he drops by with a word.';
+  static const String seasonalTitle = 'Seasonal effects';
+  static const String seasonalNote =
+      'Festive touches through the year, like snow in winter.';
   static const String nicknameTitle = 'Nickname';
   static const String nicknameNote = 'Shown in the app.';
   static const String mediumTitle = 'Medium';
@@ -498,6 +501,12 @@ class _LookAndSound extends ConsumerWidget {
             value: settings.misuVisits,
             onChanged: game.setMisuVisits,
           ),
+        ),
+        _ToggleRow(
+          title: SettingsScreen.seasonalTitle,
+          note: SettingsScreen.seasonalNote,
+          enabled: settings.seasonalEffects,
+          onChanged: game.setSeasonalEffects,
         ),
         if (showNickname)
           const _SettingRow(

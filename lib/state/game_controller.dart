@@ -204,6 +204,20 @@ class GameController extends Notifier<GameState> {
   void setMisuVisits(MisuVisits visits) =>
       _updateSettings((settings) => settings.copyWith(misuVisits: visits));
 
+  void setSeasonalEffects(bool enabled) => _updateSettings(
+    (settings) => settings.copyWith(seasonalEffects: enabled),
+  );
+
+  void rememberSeasonalHint(String event) {
+    if (state.progress.settings.seasonalHints.contains(event)) {
+      return;
+    }
+    _updateSettings(
+      (settings) =>
+          settings.copyWith(seasonalHints: [...settings.seasonalHints, event]),
+    );
+  }
+
   void setNickname(String value) {
     final nickname = value
         .trim()
