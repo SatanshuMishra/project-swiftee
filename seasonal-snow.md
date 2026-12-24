@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: active
-Updated: 2026-12-23T23:44:48.247Z
+Updated: 2026-12-24T00:03:02.992Z
 Next ids: c6 D15 R4 S2
 
 ## Goal
@@ -17,11 +17,11 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the pushed branch. No pull request is open: it waits for the independent check of the word reading.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final commit. The independent check's six reported faults are fixed and are rows of the table test. No pull request is open yet.
 
 ## Next step
 
-When the independent check of commit 6895b7b reports, fix only what it ran and saw fail, then render the text from pr.json in the scratchpad folder and open the feature pull request.
+Release the Mac test machine after a last look at the final build, push the branch, then render the text from pr.json in the scratchpad folder and open the feature pull request.
 
 ## Decisions in force
 
