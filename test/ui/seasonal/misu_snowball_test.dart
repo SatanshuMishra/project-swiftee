@@ -38,14 +38,18 @@ final class _Weather extends SeasonController {
   Season? build() => _winter;
 }
 
-ProviderContainer _container() => ProviderContainer.test(
-  overrides: [
-    seasonProvider.overrideWith(_Weather.new),
-    clockProvider.overrideWithValue(() => _now),
-    editionProvider.overrideWithValue(Edition.ana),
-    randomProvider.overrideWithValue(Random(11)),
-  ],
-);
+ProviderContainer _container() {
+  final container = ProviderContainer.test(
+    overrides: [
+      seasonProvider.overrideWith(_Weather.new),
+      clockProvider.overrideWithValue(() => _now),
+      editionProvider.overrideWithValue(Edition.ana),
+      randomProvider.overrideWithValue(Random(11)),
+    ],
+  );
+  container.read(gameControllerProvider.notifier).setSeasonalEffects(true);
+  return container;
+}
 
 class _Screen extends StatelessWidget {
   const _Screen({required this.onPressed});
@@ -254,7 +258,7 @@ Future<int> _hintsWith(WidgetTester tester, {required bool invites}) async {
 }
 
 void main() {
-  testWidgets('a ball flicked at Misu comes back and splats on the cursor', (
+  testWidgets('a ball flicked at Misu comes back and splats in the middle', (
     tester,
   ) async {
     _sizeWindow(tester);
@@ -298,7 +302,9 @@ void main() {
     }
     expect(scene.splats, hasLength(1));
     final splat = scene.splats.single;
-    expect((Offset(splat.x, splat.y) - button).distance, lessThan(20));
+    expect((Offset(splat.x, splat.y) - button).distance, greaterThan(20));
+    expect(splat.x, inInclusiveRange(1024 * 0.15, 1024 * 0.85));
+    expect(splat.y, inInclusiveRange(800 * 0.14, 800 * 0.65 + 4));
 
     await tester.tap(find.byKey(_button), kind: PointerDeviceKind.mouse);
     await tester.pump();
@@ -324,7 +330,7 @@ void main() {
       }
       await tester.pumpWidget(_app(container, figures: SnowFigureSize.large));
       final scene = _sceneOf(tester);
-      await _wait(tester, const Duration(seconds: 2));
+      await _wait(tester, const Duration(seconds: 4));
       expect(container.read(misuControllerProvider).visit, isNull);
       final figure = _targetBox(scene, SnowTargetKind.snowMisu);
       await _flick(

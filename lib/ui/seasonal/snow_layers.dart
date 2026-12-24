@@ -387,7 +387,7 @@ class FrontSnowPainter extends CustomPainter {
     }
     final grip = scene.grip;
     final at = scene.gripAt;
-    if (grip != null && at != null && grip.gathering) {
+    if (grip != null && at != null) {
       _paintBall(canvas, at, grip.radius);
     }
     for (final splat in scene.splats) {

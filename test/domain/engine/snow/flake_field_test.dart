@@ -262,27 +262,4 @@ void main() {
     expect(gathered, closeTo(170, 1e-9));
     expect(field.looseAmount, 0);
   });
-
-  test('a passing cursor pushes the flakes near it', () {
-    final pushed = scatteredField(13);
-    final untouched = scatteredField(13);
-    pushed.stir(x: 512, y: 400, vx: 900, vy: 0, seconds: 0.2);
-
-    var nearGain = 0.0;
-    var farGain = 0.0;
-    for (var i = 0; i < pushed.vx.length; i++) {
-      final dx = pushed.x[i] - 512;
-      final dy = pushed.y[i] - 400;
-      final gain = pushed.vx[i] - untouched.vx[i];
-      final distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared < 100 * 100) {
-        nearGain = max(nearGain, gain);
-      } else if (distanceSquared > 120 * 120) {
-        farGain = max(farGain, gain.abs());
-      }
-    }
-    expect(nearGain, greaterThan(50));
-    expect(nearGain, lessThanOrEqualTo(900 * 5.5 * 0.05 + 1e-3));
-    expect(farGain, 0);
-  });
 }

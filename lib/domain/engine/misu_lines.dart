@@ -171,7 +171,8 @@ List<String> _anaLines(MisuLine kind, DateTime now, String count, String gap) =>
         "You'd never leave me this long without a treat. Would you?",
       ],
       MisuLine.snowHint => const [
-        'Press and hold to pack a snowball, then flick it. Not at me, Ana.',
+        'Hold to roll a snowball. Drop it to build, flick it to throw. '
+            'Not at me, Ana.',
       ],
       MisuLine.snowHit => const [
         "Oh, it's like that, Ana?",
@@ -278,7 +279,8 @@ List<String> _openLines(
     "You'd never leave Misu this long without a treat. Would you?",
   ],
   MisuLine.snowHint => const [
-    'Press and hold to pack a snowball, then flick it. Not at Misu.',
+    'Hold to roll a snowball. Drop it to build, flick it to throw. '
+        'Not at Misu.',
   ],
   MisuLine.snowHit => const [
     "Oh, it's like that?",

@@ -24,6 +24,7 @@ import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_scene.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_target.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_touch.dart';
+import 'package:swiftie_quiz/ui/seasonal/snowman_picture.dart';
 import 'package:swiftie_quiz/ui/theme/app_layout.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 
@@ -37,6 +38,7 @@ class SeasonalHost extends ConsumerStatefulWidget {
     required this.screen,
     this.above = const [],
     this.figures = SnowFigureSize.none,
+    this.builds = SnowFigureSize.large,
     this.invites = false,
   });
 
@@ -61,15 +63,13 @@ class SeasonalHost extends ConsumerStatefulWidget {
   static const double largestFigureScale = 1.15;
   static const double smallestFigure = 60;
   static const double snowMisuPlace = 0.455;
-  static const double snowmanPlace = 0.565;
   static const double figureGap = 12;
   static const double figureSearchStep = 4;
-  static const double throwShare = 0.625;
-  static const double throwDrop = 96;
 
   final Widget screen;
   final List<Widget> above;
   final SnowFigureSize figures;
+  final SnowFigureSize builds;
   final bool invites;
 
   @override
@@ -125,6 +125,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   Duration _quietUntil = Duration.zero;
 
   bool _hintAsked = false;
+  bool _sawSeasonOff = false;
 
   SnowScene? get scene => _scene;
 
@@ -194,7 +195,9 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     }
     final scene = SnowScene(random: ref.read(randomProvider))
       ..strength = season.strength
-      ..onHit = _hit;
+      ..onHit = _hit
+      ..begin(gently: _sawSeasonOff && !_reduced);
+    _sawSeasonOff = false;
     _scene = scene;
     _hintAsked = false;
     _lastBounds = null;
@@ -411,7 +414,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         scene.pace.share *
         (_audioPlaying ? SeasonalHost.clipShare : 1) *
         season.strength;
-    scene.flakes.wanted = wanted.round();
+    scene.wanted = wanted;
   }
 
   void _enterStill() {
@@ -437,7 +440,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     scene.resize(size);
     if (first) {
       _applyWanted();
-      scene.flakes.scatter();
     }
     _considerWords(_WordsNews.changed);
   }
@@ -543,7 +545,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     final taken = <Rect>[];
     for (final (kind, share) in const [
       (SnowFigureKind.snowMisu, SeasonalHost.snowMisuPlace),
-      (SnowFigureKind.snowman, SeasonalHost.snowmanPlace),
     ]) {
       final size = SnowFigurePicture.sizeOf(kind, height);
       final place = _freePlace(size, _size.width * share, [
@@ -667,14 +668,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       scene.brush(from: from, to: at, seconds: seconds);
       _playingFor = SeasonalHost.pointerPlaysFor;
     }
-    final velocity = (at - from) / seconds;
-    scene.flakes.stir(
-      x: at.dx,
-      y: at.dy,
-      vx: velocity.dx,
-      vy: velocity.dy,
-      seconds: seconds,
-    );
     if (_gripping) {
       _playingFor = SeasonalHost.pointerPlaysFor;
     }
@@ -689,7 +682,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         !_canPlay ||
         event.kind != PointerDeviceKind.mouse ||
         event.buttons != kPrimaryButton ||
-        _spotAt(event.localPosition) != SnowSpot.open) {
+        !_grips(scene, event.localPosition)) {
       return;
     }
     _trail
@@ -699,6 +692,12 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     scene.startGrip(event.localPosition);
     _syncTimer();
   }
+
+  bool _grips(SnowScene scene, Offset at) => switch (_spotAt(at)) {
+    SnowSpot.open => true,
+    SnowSpot.words => scene.looseSnowballAt(at),
+    SnowSpot.control => false,
+  };
 
   void _pointerUp(PointerUpEvent event) {
     final scene = _scene;
@@ -710,6 +709,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     scene.releaseGrip(
       at: event.localPosition,
       velocity: _trail.velocity(),
+      peak: _trail.peak(),
       targets: scene.activeTargets(),
     );
     _trail.clear();
@@ -741,8 +741,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         misu.snowballHit();
       case SnowTargetKind.snowMisu:
         misu.snowMisuHit();
-      case SnowTargetKind.snowman:
-        break;
     }
   }
 
@@ -770,11 +768,10 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     if (misu == null) {
       return;
     }
-    final pointer = _pointer;
-    final to = pointer != null && (Offset.zero & _size).contains(pointer)
-        ? pointer
-        : Offset(_size.width * SeasonalHost.throwShare, SeasonalHost.throwDrop);
-    scene.misuThrow(from: scene.sceneRectOf(misu).center, to: to);
+    scene.misuThrow(
+      from: scene.sceneRectOf(misu).center,
+      to: scene.nextThrowSpot(_size),
+    );
     _syncTimer();
   }
 
@@ -793,6 +790,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         _questionOpened,
       );
     final season = ref.watch(seasonProvider);
+    final calendarSeason = ref.watch(calendarSeasonProvider);
     final attention = ref.watch(
       attentionProvider.select(
         (seen) => Attention(focused: seen.focused, away: seen.away),
@@ -820,6 +818,9 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _modalOpen = modalOpen;
     _audioPlaying = audioPlaying;
     _season = season;
+    if (season == null && calendarSeason != null) {
+      _sawSeasonOff = true;
+    }
     if (season == null) {
       _dropScene();
     } else {
@@ -922,6 +923,20 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
                           : const SizedBox.shrink(),
                     ),
                   ),
+                  IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: showing && widget.builds != SnowFigureSize.none
+                          ? _BuiltLayer(
+                              scene: scene,
+                              eraKey: eraKey,
+                              scale: widget.builds == SnowFigureSize.large
+                                  ? 1
+                                  : 0.5,
+                              strength: season?.strength ?? 1,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                   NotificationListener<ScrollNotification>(
                     onNotification: (_) {
                       _considerWords(_WordsNews.changed);
@@ -981,10 +996,12 @@ class _FigureLayer extends StatelessWidget {
               opacity: standing.shown.clamp(0.0, 1.0),
               child: SnowTargetBox(
                 kind: switch (standing.kind) {
-                  SnowFigureKind.snowman => SnowTargetKind.snowman,
                   SnowFigureKind.snowMisu => SnowTargetKind.snowMisu,
                 },
-                active: standing.shown > 0.5,
+                active:
+                    standing.shown > 0.5 &&
+                    standing.figure.risen > 0.5 &&
+                    !standing.figure.fallen,
                 child: OverflowBox(
                   alignment: Alignment.bottomCenter,
                   maxWidth: double.infinity,
@@ -1000,6 +1017,47 @@ class _FigureLayer extends StatelessWidget {
               ),
             ),
           ),
+      ],
+    ),
+  );
+}
+
+class _BuiltLayer extends StatelessWidget {
+  const _BuiltLayer({
+    required this.scene,
+    required this.eraKey,
+    required this.scale,
+    required this.strength,
+  });
+
+  final SnowScene scene;
+  final String eraKey;
+  final double scale;
+  final double strength;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: scene.yardChanged,
+    builder: (context, _) => Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final pile in scene.yard.piles)
+          () {
+            final size = SnowmanPicture.sizeOf(pile, scale);
+            return Positioned(
+              key: ValueKey(pile.id),
+              left: pile.x - size.width / 2,
+              top: scene.restLineAt(pile.x) - size.height,
+              width: size.width,
+              height: size.height,
+              child: SnowmanPicture(
+                pile: pile,
+                eraKey: eraKey,
+                scale: scale,
+                strength: strength,
+              ),
+            );
+          }(),
       ],
     ),
   );

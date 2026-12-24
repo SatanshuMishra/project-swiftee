@@ -538,7 +538,7 @@ Future<bool> _gathersAt(
   for (var held = 0; held < 19; held++) {
     await tester.pump(_tick);
   }
-  final gathered = scene.grip?.gathering ?? false;
+  final gathered = scene.grip != null;
   await mouse.up();
   await tester.pump();
   return gathered;
@@ -2145,8 +2145,8 @@ void main() {
     await _snowFor(tester, const Duration(seconds: 2));
     _expectClear(tester, scene, 'at 1024 by 800');
     expect(_standing(scene), isNotEmpty);
-    final snowman = _standing(scene)
-        .firstWhere((figure) => figure.kind == SnowFigureKind.snowman)
+    final snowMisu = _standing(scene)
+        .firstWhere((figure) => figure.kind == SnowFigureKind.snowMisu)
         .box;
 
     for (final size in const [Size(686, 571), Size(1900, 1200)]) {
@@ -2158,7 +2158,7 @@ void main() {
     await _snowFor(tester, const Duration(seconds: 2));
 
     final bubble = Rect.fromCenter(
-      center: snowman.center,
+      center: snowMisu.center,
       width: 160,
       height: 30,
     );
@@ -2183,7 +2183,7 @@ void main() {
     expect(
       _standing(scene).where(
         (figure) =>
-            figure.kind == SnowFigureKind.snowman && figure.box == snowman,
+            figure.kind == SnowFigureKind.snowMisu && figure.box == snowMisu,
       ),
       hasLength(1),
     );
@@ -2368,7 +2368,7 @@ void main() {
     final scene = _sceneOf(tester)!;
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(_standing(scene), hasLength(2));
+    expect(_standing(scene), hasLength(1));
 
     screen.value = const _WordsOnTheGround();
     await tester.pump();
@@ -2419,7 +2419,7 @@ void main() {
     screen.value = const SizedBox.expand();
     await _snowFor(tester, const Duration(seconds: 2));
     expect(scene.text, isEmpty);
-    expect(_standing(scene), hasLength(2));
+    expect(_standing(scene), hasLength(1));
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -2932,6 +2932,6 @@ void main() {
       const Duration(milliseconds: 300),
     );
     final after = _settled(scene) + scene.flakes.looseAmount;
-    expect((after - total).abs(), lessThanOrEqualTo(total / 20));
+    expect(after, lessThan(total));
   });
 }

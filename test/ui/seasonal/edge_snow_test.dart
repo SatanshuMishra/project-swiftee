@@ -229,7 +229,9 @@ void main() {
         container
             .read(gameControllerProvider.notifier)
             .setProgress(defaultProgress);
-        final scene = SnowScene(random: Random(3))..resize(size);
+        final scene = SnowScene(random: Random(3))
+          ..resize(size)
+          ..begin(gently: false);
         addTearDown(scene.dispose);
         Widget build(SnowScene? shown) => _framed(
           SeasonalScope(scene: shown, child: const MainMenu()),
@@ -277,7 +279,9 @@ void main() {
   ) async {
     const size = Size(1024, 800);
     _sizeWindow(tester, size);
-    final scene = SnowScene(random: Random(4))..resize(size);
+    final scene = SnowScene(random: Random(4))
+      ..resize(size)
+      ..begin(gently: false);
     addTearDown(scene.dispose);
     final picks = <int>[];
     const labels = ['First choice', 'Second choice', 'Third choice', 'Fourth'];
@@ -398,7 +402,9 @@ void main() {
       }
     }
     game.finishQuickRound();
-    final scene = SnowScene(random: Random(8))..resize(size);
+    final scene = SnowScene(random: Random(8))
+      ..resize(size)
+      ..begin(gently: false);
     addTearDown(scene.dispose);
     Widget build(SnowScene? shown) => _framed(
       SeasonalScope(scene: shown, child: const RoundSummaryScreen()),
@@ -421,7 +427,9 @@ void main() {
   testWidgets('snow lies on Misu and his bubble', (tester) async {
     const size = Size(1200, 800);
     _sizeWindow(tester, size);
-    final scene = SnowScene(random: Random(9))..resize(size);
+    final scene = SnowScene(random: Random(9))
+      ..resize(size)
+      ..begin(gently: false);
     addTearDown(scene.dispose);
     final misu = _VisitingMisu();
     final container = ProviderContainer.test(
