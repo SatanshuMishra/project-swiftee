@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-24T22:21:34.925Z
+Updated: 2026-12-24T22:21:37.560Z
 Next ids: c1 D2 R4 S1
 
 ## Goal
@@ -15,7 +15,7 @@ Grounding is done and the causes are known: settled snow is redrawn only four ti
 
 ## Next step
 
-The drive entered plan and runs it next.
+The drive entered build and runs it next.
 
 ## Decisions in force
 
