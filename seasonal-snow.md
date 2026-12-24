@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: parked
-Updated: 2026-12-24T01:48:25.060Z
+Updated: 2026-12-24T04:19:29.301Z
 Next ids: c6 D15 R6 S3
 
 ## Goal
@@ -21,7 +21,7 @@ The user accepted all nine interview recommendations; they are in the decisions 
 
 ## Next step
 
-Wait for the checks on 63ad618 and for the user to merge pull request 92; if asked first, install the new Windows build in a test machine and gather snow beside the menu rows. Once it is merged, fast-forward main and clean up the worktree, the scratch copies and the leftover com.swiftiequiz.snowtest folder.
+Wait for the user to merge pull request 92; once it is merged, fast-forward main and clean up the worktree, the scratch copies and the leftover com.swiftiequiz.snowtest folder.
 
 Needs: R1, R2, R3.
 
@@ -45,7 +45,7 @@ Needs: R1, R2, R3.
 ## Open risks
 
 - R1 On the user's M4 Pro the finished app uses 5% of one core with snow falling on the menu just after launch and 8.4% to 8.9% after some minutes, against a limit of 10%, and about 160 MB more memory. Playing with the snow and the hidden app are not measured. Bears on c4.
-- R2 No real Windows PC has run the build. On a Windows 11 test machine without a real graphics chip the Ana edition installed over 0.5.6, kept the save, followed drags and shakes, played a round and answered thrown snow, at 20% of one core; the last fix (63ad618, gathering snow beside the menu rows) is seen on the Mac test machine only, and the Open edition is not tried on Windows. Bears on c1.
+- R2 No real Windows PC has run the build. On a Windows 11 test machine without a real graphics chip the Ana edition installed over 0.5.6, kept the save, followed drags and shakes, played a round and answered thrown snow, at 13% to 20% of one core; the final build (63ad618) gathers and throws from every open part of the menu there. The Open edition is not tried on Windows. Bears on c1.
 - R3 Letters can still turn into striped blocks at launch on the Mac test machine: 6 of 33 launches with snow, all in one run, and none of 33 without. The user's M4 Pro was clear in 13 of 13 launches, so the risk left is a very slow graphics chip. Bears on c1.
 - R4 The slow-computer guard ends in a still picture that lasts until the app restarts, seen on the Windows test machine after about half an hour of dragging; still snow cannot be thrown. Bears on c4.
 - R5 Two small Windows flaws are left as they are: the pointer stays an arrow over snow, because Flutter has no open hand on Windows, and a thin dark strip shows at the bottom left of the smallest window.
