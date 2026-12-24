@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: parked
-Updated: 2026-12-24T04:19:29.301Z
+Updated: 2026-12-24T07:17:35.562Z
 Next ids: c6 D15 R6 S3
 
 ## Goal
@@ -9,21 +9,19 @@ Ship steady falling snow that settles, a snowman and a snow-Misu, and Misu throw
 
 ## Done when
 
-- [ ] c1 Snow, settling, snowman, snow-Misu and Misu's throw-back work in both editions on macOS and Windows
+- [x] c1 Snow, settling, snowman, snow-Misu and Misu's throw-back work in both editions on macOS and Windows evidence: seen working on a Mac test machine and, in the Ana edition, on Windows 11 with the final build; the user merged pull request 92 knowing the Open edition was not tried on Windows (R2)
 - [x] c2 One Settings switch turns every seasonal effect off and on and is remembered evidence: on a Mac test machine the switch removed and returned the snow and its value was kept in the save over a restart; test/ui/screens/settings_seasonal_test.dart passes
-- [ ] c3 Snow never settles where an earlier screen's edges were, pushing snow feels natural, and a shake never stops the snowfall
-- [ ] c4 Measured cost stays within the budget the spec sets on macOS and Windows
+- [x] c3 Snow never settles where an earlier screen's edges were, pushing snow feels natural, and a shake never stops the snowfall evidence: tests in test/ui/seasonal cover screen changes, resizing and shaking, and on the Mac and Windows test machines snow followed resizes and kept falling after shakes
+- [~] c4 Measured cost stays within the budget the spec sets on macOS and Windows struck: a real Mac stays under the 10% limit, but Windows was measured only on a test machine without a graphics chip, at 13% to 20%, and the user merged knowing that
 - [x] c5 A pull request is open and ready for the user to merge evidence: https://github.com/SatanshuMishra/project-swiftee/pull/92 is open, not a draft
 
 ## Where things stand
 
-The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final code. Trying the build on Windows 11 found that snow could be gathered only in the left column of the menu, on Windows and macOS alike, because the scrollbar's mouse region was read as a button; 63ad618 fixes it with a test on each desktop platform. The pull request waits for the user to merge.
+The user accepted all nine interview recommendations; they are in the decisions file. Two risky parts are proven in a throwaway copy of the app: window drags on macOS deliver live positions (391 onWindowMoved events in three title-bar drags; Windows is read from the plugin's source only), and settled snow drawn as part of the record never shows through the cover and never leaves the record's edge at three window sizes, still and mid-slide. The approved plan is built on the branch feat/seasonal-snow. The pipeline drive is stopped at the user's request and stays stopped: this session finishes the run by hand. The snow now decides in one place when it reads the words on screen, and a table test in seasonal_host_test.dart walks every situation. On a Mac test machine the build keeps words clear of the snow at the smallest window and the snow flush at full size and back. The whole suite passes on the final code. Trying the build on Windows 11 found that snow could be gathered only in the left column of the menu, on Windows and macOS alike, because the scrollbar's mouse region was read as a button; 63ad618 fixes it with a test on each desktop platform. The user merged pull request 92, the work is on main, and the worktrees and local branches are removed.
 
 ## Next step
 
-Wait for the user to merge pull request 92; once it is merged, fast-forward main and clean up the worktree, the scratch copies and the leftover com.swiftiequiz.snowtest folder.
-
-Needs: R1, R2, R3.
+The work is done and the thread can close; the scratch copies and the com.swiftiequiz.snowtest folder are cleared if the user says so.
 
 ## Decisions in force
 
