@@ -60,6 +60,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
   static const String volumeTitle = 'Volume';
   static const String misuTitle = 'Misu visits';
   static const String misuNote = 'How often he drops by with a word.';
+  static const String seasonalTitle = 'Seasonal effects';
+  static const String seasonalNote =
+      'Festive touches through the year, like snow in winter.';
   static const String nicknameTitle = 'Nickname';
   static const String nicknameNote = 'Shown in the app.';
   static const String mediumTitle = 'Medium';
@@ -96,6 +99,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
   static const String restoreFailurePrefix = 'Could not restore backup: ';
   static const String restored = 'Backup restored';
   static const String progressReset = 'Progress reset';
+  static const String resetFailurePrefix = 'Could not reset progress: ';
   static const String resetTitle = 'Reset progress';
   static const String resetNote = 'Clears the record shelf and all stats.';
   static const String resetAction = 'Reset…';
@@ -214,12 +218,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       confirmLabel: SettingsScreen.resetConfirmLabel,
       destructive: true,
     );
-    if (confirmed && mounted) {
-      ref.read(gameControllerProvider.notifier).resetProgress();
-      ref
-          .read(toastControllerProvider.notifier)
-          .show(SettingsScreen.progressReset);
+    if (!confirmed || !mounted) {
+      return;
     }
+    String? failure;
+    try {
+      await ref.read(persistenceControllerProvider.notifier).resetProgress();
+    } on Object catch (error) {
+      failure = '${SettingsScreen.resetFailurePrefix}$error';
+    }
+    if (!mounted) {
+      return;
+    }
+    final toasts = ref.read(toastControllerProvider.notifier);
+    if (failure != null) {
+      toasts.show(failure);
+      return;
+    }
+    toasts.show(SettingsScreen.progressReset);
+    await _loadBackups();
   }
 
   Future<void> _restore(BackupEntry backup) async {
@@ -484,6 +501,12 @@ class _LookAndSound extends ConsumerWidget {
             value: settings.misuVisits,
             onChanged: game.setMisuVisits,
           ),
+        ),
+        _ToggleRow(
+          title: SettingsScreen.seasonalTitle,
+          note: SettingsScreen.seasonalNote,
+          enabled: settings.seasonalEffects,
+          onChanged: game.setSeasonalEffects,
         ),
         if (showNickname)
           const _SettingRow(

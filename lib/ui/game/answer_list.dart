@@ -3,6 +3,7 @@ import 'package:swiftie_quiz/ui/kit/pill_button.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 import 'package:swiftie_quiz/ui/theme/app_type.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 
 enum AnswerState {
   idle,
@@ -90,6 +91,8 @@ class AnswerList extends StatelessWidget {
   });
 
   static const double gap = 10;
+  static const double snowCap = 7;
+  static const double snowInset = 10;
 
   final List<String> labels;
   final ValueChanged<int> onPick;
@@ -111,11 +114,16 @@ class AnswerList extends StatelessWidget {
       children: [
         for (var index = 0; index < labels.length; index++) ...[
           if (index > 0) const SizedBox(height: gap),
-          AnswerButton(
-            number: index + 1,
-            label: labels[index],
-            state: stateAt(index),
-            onPressed: answered ? null : () => onPick(index),
+          SnowLedge(
+            shape: SnowShape.flat,
+            cap: snowCap,
+            inset: snowInset,
+            child: AnswerButton(
+              number: index + 1,
+              label: labels[index],
+              state: stateAt(index),
+              onPressed: answered ? null : () => onPick(index),
+            ),
           ),
         ],
       ],
@@ -274,20 +282,30 @@ class RealFakeButtons extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: RealFakeButton(
-            label: realLabel,
-            keyHint: realKey,
-            state: stateFor(true),
-            onPressed: answered ? null : () => onPick(true),
+          child: SnowLedge(
+            shape: SnowShape.flat,
+            cap: AnswerList.snowCap,
+            inset: AnswerList.snowInset,
+            child: RealFakeButton(
+              label: realLabel,
+              keyHint: realKey,
+              state: stateFor(true),
+              onPressed: answered ? null : () => onPick(true),
+            ),
           ),
         ),
         const SizedBox(width: gap),
         Expanded(
-          child: RealFakeButton(
-            label: fakeLabel,
-            keyHint: fakeKey,
-            state: stateFor(false),
-            onPressed: answered ? null : () => onPick(false),
+          child: SnowLedge(
+            shape: SnowShape.flat,
+            cap: AnswerList.snowCap,
+            inset: AnswerList.snowInset,
+            child: RealFakeButton(
+              label: fakeLabel,
+              keyHint: fakeKey,
+              state: stateFor(false),
+              onPressed: answered ? null : () => onPick(false),
+            ),
           ),
         ),
       ],

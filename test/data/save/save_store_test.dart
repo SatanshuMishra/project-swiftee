@@ -37,7 +37,7 @@ const String tauriDefaultSaveJson = '''
 
 const String defaultSaveJson = '''
 {
-  "version": 6,
+  "version": 7,
   "achievements": {},
   "stats": {
     "totalCorrect": 0,
@@ -55,7 +55,9 @@ const String defaultSaveJson = '''
     "misuVisits": "sometimes",
     "nickname": null,
     "togetherLink": null,
-    "saveCovers": false
+    "saveCovers": false,
+    "seasonalEffects": true,
+    "seasonalHints": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -146,7 +148,7 @@ void main() {
         expect(p.basename(backups.single.path), fixedBackupName);
         expect(await File(backups.single.path).readAsString(), original);
 
-        expect(await readJson(file), containsPair('version', 6));
+        expect(await readJson(file), containsPair('version', 7));
         expect(
           await store.load(),
           LoadLoaded(progress: progressWithTotalCorrect(7)),
@@ -309,7 +311,7 @@ void main() {
         );
       });
 
-      test('writes the pretty-printed version 6 save shape', () async {
+      test('writes the pretty-printed version 7 save shape', () async {
         await storeFor('save.json').save(defaultProgress);
 
         expect(await fileIn('save.json').readAsString(), defaultSaveJson);
@@ -325,6 +327,34 @@ void main() {
         expect(backup.path, p.join(dir.path, fixedBackupName));
         expect(await backup.readAsString(), 'hello');
       });
+
+      test(
+        'createBackup in the same second keeps the earlier backup',
+        () async {
+          await fileIn('save.json').writeAsString('first');
+          await storeFor('save.json').createBackup();
+          await fileIn('save.json').writeAsString('second');
+
+          final backup = await storeFor('save.json').createBackup();
+
+          expect(await backupTimestamps(), [1700000001, 1700000000]);
+          expect(await fileIn(fixedBackupName).readAsString(), 'first');
+          expect(await backup.readAsString(), 'second');
+        },
+      );
+
+      test(
+        'createBackup after a backup from a later clock stays newest',
+        () async {
+          await fileIn('save.json').writeAsString('current');
+          await fileIn('save.backup.1800000000.json').writeAsString('later');
+
+          final backup = await storeFor('save.json').createBackup();
+
+          expect(await backupTimestamps(), [1800000001, 1800000000]);
+          expect(await backup.readAsString(), 'current');
+        },
+      );
 
       test('createBackup errors when the save is missing', () async {
         await expectLater(

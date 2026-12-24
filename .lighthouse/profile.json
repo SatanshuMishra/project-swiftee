@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "sources": [
+    "pubspec.yaml",
+    "relay/pubspec.yaml",
+    "packages/together_protocol/pubspec.yaml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/claude-review.yml",
+    "relay/Dockerfile",
+    "receipts.config.json",
+    "README.md",
+    "CLAUDE.md",
+    "docs/play-together-server.md",
+    "relay/deploy/compose.yaml"
+  ],
+  "setup": {
+    "command": "flutter pub get && (cd packages/together_protocol && dart pub get --enforce-lockfile) && (cd relay && dart pub get --enforce-lockfile)"
+  },
+  "build": {
+    "command": "flutter build macos --release"
+  },
+  "start": {
+    "command": "mkdir -p build/lighthouse && { test -s build/lighthouse/relay.key || (umask 077; openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\\n' > build/lighthouse/relay.key); } && export RELAY_PORT=18080 RELAY_KEY_FILE=\"$PWD/build/lighthouse/relay.key\" && cd relay && exec dart bin/relay.dart",
+    "ready": "http://127.0.0.1:18080/healthz"
+  },
+  "suite": {
+    "command": "status=0; flutter test || status=$?; (cd packages/together_protocol && dart test) || status=$?; (cd relay && dart test) || status=$?; exit $status",
+    "junit": null,
+    "rerun": null,
+    "isolated": true
+  },
+  "test_data": "A save is one JSON file, save.json, in the app data folder com.swiftiequiz.desktop: ~/Library/Application Support on macOS, %APPDATA% on Windows. Write one there inside the test machine before the app opens. defaultProgress in lib/domain/models/progress.dart gives its shape.",
+  "surfaces": [
+    {
+      "name": "main menu",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/main_menu.dart",
+        "lib/ui/screens/nickname_screen.dart",
+        "lib/ui/kit/screen_enter.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "title bar and update badge",
+      "kind": "app window chrome",
+      "paths": [
+        "lib/app/app.dart",
+        "lib/ui/chrome/title_bar.dart",
+        "lib/ui/chrome/caption_buttons.dart",
+        "lib/ui/overlays/update_badge.dart",
+        "lib/ui/overlays/update_modal.dart",
+        "lib/state/updater_controller.dart",
+        "lib/services/window/window_controls.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "settings",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/settings_screen.dart",
+        "lib/ui/kit/screen_enter.dart",
+        "lib/state/persistence_controller.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "saved progress and backups",
+      "kind": "files the app keeps",
+      "paths": [
+        "lib/data/save",
+        "lib/state/persistence_controller.dart",
+        "lib/domain/models/progress.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "era and release picker",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/album_grid.dart",
+        "lib/ui/screens/setup_screen.dart",
+        "lib/domain/engine/release_search.dart",
+        "lib/data/catalog",
+        "lib/state/catalog_controller.dart",
+        "lib/ui/kit/screen_enter.dart",
+        "lib/domain/engine/catalogue_rules.dart",
+        "lib/domain/util/song_title.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "song quiz round",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/game_screen.dart",
+        "lib/ui/screens/round_summary_screen.dart",
+        "lib/ui/game",
+        "lib/state/game_controller.dart",
+        "lib/state/audio_controller.dart",
+        "lib/ui/kit/screen_enter.dart",
+        "lib/domain/engine/catalogue_rules.dart",
+        "lib/domain/util/song_title.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "lyrics round",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/lyrics_game_screen.dart",
+        "lib/ui/screens/lyrics_loading_screen.dart",
+        "lib/state/lyrics_controller.dart",
+        "lib/data/lyrics",
+        "lib/ui/kit/screen_enter.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "record shelf",
+      "kind": "app screen",
+      "paths": [
+        "lib/ui/screens/record_shelf_screen.dart",
+        "lib/state/achievements_controller.dart",
+        "lib/ui/kit/screen_enter.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "play together rooms",
+      "kind": "app flow between two players",
+      "paths": [
+        "lib/ui/screens/together",
+        "lib/state/together",
+        "lib/data/together",
+        "lib/domain/together",
+        "lib/ui/kit/screen_enter.dart"
+      ],
+      "driver": "VMLab: build the macOS app with the profile's build command, start a disposable macOS machine with vmlab up macos, copy in build/macos/Build/Products/Release/Project Swiftie.app with vmlab push, open it, act with vmlab click, type and key, and read the result from vmlab screenshot, the accessibility tree and the save folder. Never run the app on the host: it would open the person's own save. Reach the relay the start command runs from inside the machine at http://127.0.0.1:18080, through a port forward to the host or a relay compiled with dart compile exe and pushed in, because the app takes plain http links for loopback hosts only.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q macos-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "Windows app",
+      "kind": "desktop app on Windows",
+      "paths": [
+        "windows",
+        "lib/app/app.dart",
+        "lib/ui/chrome/caption_buttons.dart",
+        "lib/app/window_setup.dart",
+        "lib/services/network/bundled_roots.dart"
+      ],
+      "driver": "VMLab: vmlab up windows, install the setup executable of the commit under test with vmlab install, act with vmlab click, type and key, and read the result from vmlab screenshot, Windows UI Automation and %APPDATA%/com.swiftiequiz.desktop. Use the release or CI setup executable when one exists for the commit. When only Dart code changed since a release, the Dart part can be assembled inside the machine with the pinned Flutter SDK and put over that release's data folder.",
+      "available": true,
+      "reach": "vmlab capabilities --json | grep -q windows-golden",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "play together relay",
+      "kind": "network service",
+      "paths": [
+        "relay/bin",
+        "relay/lib",
+        "packages/together_protocol/lib"
+      ],
+      "driver": "curl against http://127.0.0.1:18080: GET /healthz, and GET /v1/check with the header x-swiftie-relay: 1 and the key in build/lighthouse/relay.key as the bearer token; rooms are driven by the app",
+      "available": true,
+      "reach": "dart --version",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    },
+    {
+      "name": "release packaging",
+      "kind": "maintainer command line",
+      "paths": [
+        "tool/release",
+        "installer/windows"
+      ],
+      "driver": "flutter test test/tool test/installer, and tool/release/package_macos.sh <version> open after the build",
+      "available": true,
+      "reach": "flutter --version",
+      "sign_in": {
+        "method": "none",
+        "command": null
+      },
+      "credentials": [],
+      "trials": 1
+    }
+  ],
+  "credentials": {
+    "file": null,
+    "names": {}
+  },
+  "facts": {
+    "relay port": {
+      "value": 18080,
+      "confirmed": true,
+      "recheck": "read RELAY_PORT in this profile's start command and _portFrom in relay/bin/relay.dart"
+    },
+    "flutter version": {
+      "value": "3.47.5",
+      "confirmed": true,
+      "recheck": "read flutter-version in .github/workflows/ci.yml"
+    },
+    "save folder": {
+      "value": "com.swiftiequiz.desktop in the app data folder",
+      "confirmed": true,
+      "recheck": "read lib/data/save/save_location.dart"
+    },
+    "public services": {
+      "value": "Deezer, LRCLIB and GitHub Releases, read only and without sign-in",
+      "confirmed": true,
+      "recheck": "read lib/data/catalog/deezer_client.dart, lib/data/lyrics/lrclib_client.dart and lib/services/updater/update_config.dart"
+    },
+    "windows build without a Windows host": {
+      "value": "a release's Windows app with the Dart part assembled in the test machine by the pinned Flutter SDK",
+      "confirmed": false,
+      "recheck": "run flutter assemble for windows-x64 in a VMLab Windows machine and open the app"
+    }
+  },
+  "off_limits": [
+    "running the app on the host, where it reads and writes the person's own save",
+    "publishing a release, pushing a tag or uploading to GitHub",
+    "connecting to anyone's real Play together relay",
+    "using the release signing keys"
+  ],
+  "measured": {
+    "commit": "051e1b39ca3fe820d034c80a6f859adec0864934",
+    "measured_at": "2026-12-23T00:48:42.732Z",
+    "setup_seconds": 1.136,
+    "build_seconds": 79.691,
+    "start_seconds": 0.544,
+    "ready": true,
+    "drivers": {
+      "main menu": {
+        "seconds": 0.601,
+        "exit": 0
+      },
+      "title bar and update badge": {
+        "seconds": 0.547,
+        "exit": 0
+      },
+      "settings": {
+        "seconds": 0.531,
+        "exit": 0
+      },
+      "saved progress and backups": {
+        "seconds": 0.526,
+        "exit": 0
+      },
+      "era and release picker": {
+        "seconds": 0.524,
+        "exit": 0
+      },
+      "song quiz round": {
+        "seconds": 0.531,
+        "exit": 0
+      },
+      "lyrics round": {
+        "seconds": 0.558,
+        "exit": 0
+      },
+      "record shelf": {
+        "seconds": 0.519,
+        "exit": 0
+      },
+      "play together rooms": {
+        "seconds": 0.547,
+        "exit": 0
+      },
+      "Windows app": {
+        "seconds": 0.552,
+        "exit": 0
+      },
+      "play together relay": {
+        "seconds": 0.131,
+        "exit": 0
+      },
+      "release packaging": {
+        "seconds": 0.317,
+        "exit": 0
+      }
+    }
+  }
+}

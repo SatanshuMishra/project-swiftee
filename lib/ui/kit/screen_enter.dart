@@ -53,6 +53,7 @@ class _ScreenEnterState extends State<ScreenEnter>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _opacity,
+      alwaysIncludeSemantics: true,
       child: AnimatedBuilder(
         animation: _rise,
         builder: (context, child) => Transform.translate(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:swiftie_quiz/ui/kit/cover_picture.dart';
 import 'package:swiftie_quiz/ui/kit/vinyl.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 import 'package:swiftie_quiz/ui/theme/app_layout.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_theme.dart';
@@ -80,9 +81,12 @@ class _RecordPlayerState extends State<RecordPlayer>
     }
   }
 
+  static const double discSnowCap = 9;
+
   @override
   Widget build(BuildContext context) {
     final sleeve = AppLayout.of(context).sleeve;
+    final shedding = widget.spinning && !AppMotion.reduced(context);
     final disc = sleeve * RecordPlayer.discFactor;
     final motion = AppMotion.duration(context, AppMotion.recordFlip);
     final (backUrl, backPlaceholder) = widget.revealed
@@ -110,7 +114,13 @@ class _RecordPlayerState extends State<RecordPlayer>
                 top: sleeve * RecordPlayer.discTopFactor,
                 width: disc,
                 height: disc,
-                child: child!,
+                child: SnowLedge(
+                  shape: SnowShape.round,
+                  cap: discSnowCap,
+                  visibleFrom: sleeve - sleeve * slide,
+                  shedding: shedding,
+                  child: child!,
+                ),
               ),
               child: RotationTransition(
                 turns: _spin,
@@ -153,6 +163,7 @@ class RecordSleeve extends StatelessWidget {
   });
 
   static const double perspective = 1400;
+  static const double snowCap = 15;
 
   final double turn;
   final Widget front;
@@ -169,13 +180,17 @@ class RecordSleeve extends StatelessWidget {
       transform: Matrix4.identity()
         ..setEntry(3, 2, -1 / perspective)
         ..rotateY(turn * math.pi),
-      child: showsBack
-          ? Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.rotationY(math.pi),
-              child: back,
-            )
-          : front,
+      child: SnowLedge(
+        shape: SnowShape.flat,
+        cap: snowCap,
+        child: showsBack
+            ? Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.rotationY(math.pi),
+                child: back,
+              )
+            : front,
+      ),
     );
   }
 }

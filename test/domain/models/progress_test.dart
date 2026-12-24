@@ -7,7 +7,7 @@ import 'package:swiftie_quiz/domain/models/game_types.dart';
 import 'package:swiftie_quiz/domain/models/progress.dart';
 
 const Map<String, Object?> defaultProgressJson = {
-  'version': 6,
+  'version': 7,
   'achievements': <String, Object?>{},
   'stats': {
     'totalCorrect': 0,
@@ -26,6 +26,8 @@ const Map<String, Object?> defaultProgressJson = {
     'nickname': null,
     'togetherLink': null,
     'saveCovers': false,
+    'seasonalEffects': true,
+    'seasonalHints': <Object?>[],
   },
   'updater': {
     'autoCheckEnabled': true,
@@ -37,7 +39,7 @@ const Map<String, Object?> defaultProgressJson = {
 
 const String defaultSaveJson = '''
 {
-  "version": 6,
+  "version": 7,
   "achievements": {},
   "stats": {
     "totalCorrect": 0,
@@ -55,7 +57,9 @@ const String defaultSaveJson = '''
     "misuVisits": "sometimes",
     "nickname": null,
     "togetherLink": null,
-    "saveCovers": false
+    "saveCovers": false,
+    "seasonalEffects": true,
+    "seasonalHints": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -67,7 +71,7 @@ const String defaultSaveJson = '''
 
 const String populatedSaveJson = '''
 {
-  "version": 6,
+  "version": 7,
   "achievements": {
     "first_meow": {
       "unlocked": true,
@@ -100,7 +104,9 @@ const String populatedSaveJson = '''
     "misuVisits": "sometimes",
     "nickname": null,
     "togetherLink": null,
-    "saveCovers": false
+    "saveCovers": false,
+    "seasonalEffects": true,
+    "seasonalHints": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -271,7 +277,7 @@ void main() {
       expect(defaultProgress.toJson(), defaultProgressJson);
     });
 
-    test('pretty-printed defaultProgress keeps the Tauri layout at v6', () {
+    test('pretty-printed defaultProgress keeps the Tauri layout at v7', () {
       expect(prettyEncoder.convert(defaultProgress.toJson()), defaultSaveJson);
     });
 
@@ -440,8 +446,10 @@ void main() {
         'nickname': 'Sam',
         'togetherLink': null,
         'saveCovers': false,
+        'seasonalEffects': true,
+        'seasonalHints': <Object?>[],
       });
-      expect(defaultProgress.version, 6);
+      expect(defaultProgress.version, 7);
       expect(defaultProgress.settings.misuVisits, MisuVisits.sometimes);
       expect(defaultProgress.settings.nickname, isNull);
     });
@@ -505,6 +513,8 @@ void main() {
         'nickname',
         'togetherLink',
         'saveCovers',
+        'seasonalEffects',
+        'seasonalHints',
       ]);
       expect(objectAt(output, 'updater').keys, [
         'autoCheckEnabled',
@@ -642,6 +652,21 @@ void main() {
           'volume': 0.8,
           'misuVisits': false,
         }),
+        'non-boolean seasonalEffects': withEntry(loadRsV1Save, 'settings', {
+          'theme': 'dark',
+          'volume': 0.8,
+          'seasonalEffects': 'on',
+        }),
+        'non-list seasonalHints': withEntry(loadRsV1Save, 'settings', {
+          'theme': 'dark',
+          'volume': 0.8,
+          'seasonalHints': 'winter',
+        }),
+        'null seasonalHints': withEntry(loadRsV1Save, 'settings', {
+          'theme': 'dark',
+          'volume': 0.8,
+          'seasonalHints': null,
+        }),
       };
 
       for (final MapEntry(key: label, value: save) in invalidSaves.entries) {
@@ -656,7 +681,7 @@ void main() {
     test('progress.rs test_default_progress', () {
       const progress = defaultProgress;
 
-      expect(progress.version, 6);
+      expect(progress.version, 7);
       expect(progress.stats.totalCorrect, 0);
       expect(progress.stats.totalLyricsCorrect, 0);
       expect(progress.stats.nameThaSongCorrect, 0);

@@ -55,11 +55,19 @@ class JoinRoomScreen extends ConsumerStatefulWidget {
 
 class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _codeFocus = FocusNode();
 
   @override
   void dispose() {
     _controller.dispose();
+    _codeFocus.dispose();
     super.dispose();
+  }
+
+  void _refocusAfterFailure(RoomStatus status, RoomFailure? failure) {
+    if (status == RoomStatus.idle && failure != null) {
+      _codeFocus.requestFocus();
+    }
   }
 
   void _clean(String text) {
@@ -77,9 +85,17 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
       ref.read(gameControllerProvider).progress.settings.togetherLink ?? '',
     );
     if (link != null) {
-      unawaited(
-        ref.read(roomControllerProvider.notifier).join(link, _controller.text),
-      );
+      unawaited(_joinThenRefocus(link));
+    }
+  }
+
+  Future<void> _joinThenRefocus(ServerLink link) async {
+    await ref
+        .read(roomControllerProvider.notifier)
+        .join(link, _controller.text);
+    if (mounted) {
+      final room = ref.read(roomControllerProvider);
+      _refocusAfterFailure(room.status, room.failure);
     }
   }
 
@@ -89,6 +105,10 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
     final layout = AppLayout.of(context);
     final (status, roomFailure) = ref.watch(
       roomControllerProvider.select((room) => (room.status, room.failure)),
+    );
+    ref.listen(
+      roomControllerProvider.select((room) => (room.status, room.failure)),
+      (_, next) => _refocusAfterFailure(next.$1, next.$2),
     );
     final joining = status == RoomStatus.connecting;
     final failure = status == RoomStatus.idle ? roomFailure : null;
@@ -143,6 +163,7 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
                         width: JoinRoomScreen.inputWidth,
                         child: SerifInput(
                           controller: _controller,
+                          focusNode: _codeFocus,
                           placeholder: JoinRoomScreen.placeholder,
                           fontSize: JoinRoomScreen.inputFontSize,
                           lineHeight: JoinRoomScreen.inputLineHeight,

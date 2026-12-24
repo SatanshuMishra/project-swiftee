@@ -4,6 +4,15 @@ All notable changes to Swiftie Quiz are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.6] - 2026-12-23
+
+### Fixed
+- Resetting your progress now keeps a backup first, so Restore, under Backups in Settings, can bring your record shelf and stats back. If the backup can't be saved, nothing is reset and the app says why.
+- On macOS and Windows, screen readers can read Settings as soon as it opens.
+- Screen readers can find and use the update button in the title bar and, on Windows, the Minimise, Maximise and Close buttons.
+- A song from a single, an EP or a live album no longer shows that release's track number beside the name of a different album. "Anti-Hero" from its single, for example, now reads Midnights instead of Midnights · track 1.
+- On Join a room, when a code is not accepted you can press Enter to try it again or type a new one, without clicking the field first.
+
 ## [0.5.5] - 2026-10-10
 
 ### Added

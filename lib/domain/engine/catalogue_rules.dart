@@ -3,6 +3,7 @@ import 'package:swiftie_quiz/domain/engine/answer_matcher.dart';
 import 'package:swiftie_quiz/domain/models/catalogue.dart';
 import 'package:swiftie_quiz/domain/models/era.dart';
 import 'package:swiftie_quiz/domain/models/track.dart';
+import 'package:swiftie_quiz/domain/util/song_title.dart';
 
 const int taylorArtistId = 12246;
 const String _taylorName = 'Taylor Swift';
@@ -129,6 +130,30 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
           _eraBySongs(titlesOf(release), songEras) ?? singlesEra.key;
     }
   }
+  final foundingRecordings = {
+    for (final era in derivedEras)
+      era.key: _recordingsOf(
+        ordered.firstWhere((r) => r.id == era.deezerAlbumId),
+      ),
+  };
+  bool reissuesFoundingRecordings(RawRelease release, String era) {
+    final founding = foundingRecordings[era]!;
+    final shared = _recordingsOf(release).intersection(founding).length;
+    return shared * 2 > founding.length;
+  }
+
+  bool isAlbumOfItsEra(RawRelease release) {
+    final era = releaseEras[release.id];
+    if (release.kind != ReleaseKind.album) {
+      return false;
+    }
+    if (derivedByName[eraNameFromTitle(release.title)] == era) {
+      return !hasLiveTitle(_editionWordsOf(release.title)) ||
+          reissuesFoundingRecordings(release, era!);
+    }
+    return byTitle[release.id] == era && !hasLiveTitle(release.title);
+  }
+
   final homes =
       <String, ({RawRelease release, RawTrack track, int position})>{};
   for (final release in ordered.sortedBy<String>(
@@ -139,7 +164,7 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
         continue;
       }
       homes.putIfAbsent(
-        track.isrc.isEmpty ? 'deezer:${track.id}' : track.isrc,
+        _recordingKey(track),
         () => (release: release, track: track, position: index + 1),
       );
     }
@@ -161,7 +186,7 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
             preview: '',
             artist: const Artist(id: taylorArtistId, name: _taylorName),
             album: home.release.album,
-            trackPosition: home.position,
+            trackPosition: isAlbumOfItsEra(home.release) ? home.position : null,
             eraKey: releaseEras[home.release.id],
           ),
         ),
@@ -170,6 +195,19 @@ Catalogue buildCatalogue(Iterable<RawRelease> releases) {
 }
 
 final RegExp _editionSuffix = RegExp(r'\s*(\([^)]*\)|\[[^\]]*\]|:.*|\s-\s.*)$');
+
+String _recordingKey(RawTrack track) =>
+    track.isrc.isEmpty ? 'deezer:${track.id}' : track.isrc;
+
+Set<String> _recordingsOf(RawRelease release) => {
+  for (final track in release.tracks.where(isPlayableRecording))
+    _recordingKey(track),
+};
+
+String _editionWordsOf(String releaseTitle) {
+  final name = releaseTitle.trim();
+  return name.substring(eraNameFromTitle(name).length);
+}
 
 String eraNameFromTitle(String releaseTitle) {
   final name = releaseTitle.trim();

@@ -41,7 +41,7 @@ void main() {
       for (final edition in Edition.values) {
         for (final kind in MisuLine.values) {
           final expected = switch (kind) {
-            MisuLine.intro => 1,
+            MisuLine.intro || MisuLine.snowHint => 1,
             MisuLine.away => 6,
             _ => 4,
           };
@@ -75,8 +75,8 @@ void main() {
       final lines = _everyLine(Edition.ana).toList();
       final named = lines.where((line) => line.contains('Ana')).length;
 
-      expect(named, 11);
-      expect(lines, hasLength(54));
+      expect(named, 13);
+      expect(lines, hasLength(63));
     });
 
     test('the lines approved for each moment are the ones misu says', () {

@@ -121,6 +121,9 @@ final class GameState {
   final int roundNumber;
   final List<RoundOutcome> roundResults;
 
+  bool get questionOpen =>
+      phase == GamePhase.playing && roundNumber > roundResults.length;
+
   bool get isLastQuickRound {
     final total = quickRoundTotal;
     return total != null && roundNumber >= total;

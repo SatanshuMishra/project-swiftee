@@ -14,6 +14,9 @@ enum MisuLine {
   closeFinish,
   wonTogether,
   away,
+  snowHint,
+  snowHit,
+  snowCat,
 }
 
 enum DayPart {
@@ -167,6 +170,21 @@ List<String> _anaLines(MisuLine kind, DateTime now, String count, String gap) =>
         "You've been gone so long I rolled on everything you own.",
         "You'd never leave me this long without a treat. Would you?",
       ],
+      MisuLine.snowHint => const [
+        'Press and hold to pack a snowball, then flick it. Not at me, Ana.',
+      ],
+      MisuLine.snowHit => const [
+        "Oh, it's like that, Ana?",
+        "You've made a powerful enemy.",
+        "I don't have thumbs. I have aim.",
+        "Snow in my fur. You'll pay for that in treats.",
+      ],
+      MisuLine.snowCat => const [
+        "That snow cat is fine. I'm finer.",
+        "Leave my statue alone. It's flattering.",
+        "He didn't do anything. He can't. He's snow.",
+        "If you break it, you rebuild it. With treats.",
+      ],
     };
 
 List<String> _openLines(
@@ -258,6 +276,21 @@ List<String> _openLines(
     "If you're getting snacks, Misu wants half.",
     "You've been gone so long Misu rolled on everything you own.",
     "You'd never leave Misu this long without a treat. Would you?",
+  ],
+  MisuLine.snowHint => const [
+    'Press and hold to pack a snowball, then flick it. Not at Misu.',
+  ],
+  MisuLine.snowHit => const [
+    "Oh, it's like that?",
+    "You've made a powerful enemy.",
+    "Misu doesn't have thumbs. Misu has aim.",
+    "Snow in Misu's fur. That'll cost you treats.",
+  ],
+  MisuLine.snowCat => const [
+    "That snow cat is fine. Misu is finer.",
+    "Leave Misu's statue alone. It's flattering.",
+    "He didn't do anything. He can't. He's snow.",
+    "If you break it, you rebuild it. Misu takes treats.",
   ],
 };
 

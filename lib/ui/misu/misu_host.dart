@@ -13,6 +13,9 @@ import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_theme.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 import 'package:swiftie_quiz/ui/theme/app_type.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_scope.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_target.dart';
 
 class MisuHost extends ConsumerStatefulWidget {
   const MisuHost({super.key});
@@ -48,6 +51,14 @@ class MisuHost extends ConsumerStatefulWidget {
   static const Curve bubbleRiseCurve = Cubic(0.2, 0.8, 0.2, 1);
   static const Duration sinkAway = Duration(milliseconds: 420);
   static const String semanticLabel = 'Misu';
+  static const double earSnowCap = 13;
+  static const double earSnowLeft = 14;
+  static const double earSnowWidth = 48;
+  static const double earSnowTop = 3;
+  static const double earSnowDepth = 12;
+  static const double earSnowRoom = 20;
+  static const double bubbleSnowCap = 5;
+  static const double bubbleSnowInset = 12;
 
   @override
   ConsumerState<MisuHost> createState() => _MisuHostState();
@@ -173,28 +184,70 @@ class _MisuCat extends StatelessWidget {
     onPressed: onPressed,
     enabled: up,
     semanticLabel: MisuHost.semanticLabel,
-    builder: (context, _) => SizedBox.fromSize(
-      size: MisuHost.catWindow,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: Alignment.topCenter,
-          maxHeight: MisuHost.catHeight,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(
-              begin: MisuHost.catHiddenOffset,
-              end: up ? 0 : MisuHost.catHiddenOffset,
+    builder: (context, _) => SnowTargetBox(
+      kind: SnowTargetKind.misu,
+      active: up,
+      child: SizedBox.fromSize(
+        size: MisuHost.catWindow,
+        child: ClipRect(
+          clipper: _CatWindowClip(
+            room: SeasonalScope.of(context) == null ? 0 : MisuHost.earSnowRoom,
+          ),
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            maxHeight: MisuHost.catHeight,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(
+                begin: MisuHost.catHiddenOffset,
+                end: up ? 0 : MisuHost.catHiddenOffset,
+              ),
+              duration: AppMotion.duration(context, AppMotion.misuRise),
+              curve: AppMotion.misuRiseCurve,
+              builder: (context, offset, child) => FractionalTranslation(
+                translation: Offset(0, offset),
+                child: child,
+              ),
+              child: const _SnowyMisu(),
             ),
-            duration: AppMotion.duration(context, AppMotion.misuRise),
-            curve: AppMotion.misuRiseCurve,
-            builder: (context, offset, child) => FractionalTranslation(
-              translation: Offset(0, offset),
-              child: child,
-            ),
-            child: const CatIcon(height: MisuHost.catHeight),
           ),
         ),
       ),
     ),
+  );
+}
+
+class _CatWindowClip extends CustomClipper<Rect> {
+  const _CatWindowClip({required this.room});
+
+  final double room;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, -room, size.width, size.height);
+
+  @override
+  bool shouldReclip(_CatWindowClip oldClipper) => oldClipper.room != room;
+}
+
+class _SnowyMisu extends StatelessWidget {
+  const _SnowyMisu();
+
+  @override
+  Widget build(BuildContext context) => const Stack(
+    clipBehavior: Clip.none,
+    children: [
+      CatIcon(height: MisuHost.catHeight),
+      Positioned(
+        left: MisuHost.earSnowLeft,
+        top: MisuHost.earSnowTop,
+        width: MisuHost.earSnowWidth,
+        height: MisuHost.earSnowDepth,
+        child: SnowLedge(
+          shape: SnowShape.ears,
+          cap: MisuHost.earSnowCap,
+          child: SizedBox.expand(),
+        ),
+      ),
+    ],
   );
 }
 
@@ -242,33 +295,41 @@ class _MisuBubble extends StatelessWidget {
     final bubble = Stack(
       clipBehavior: Clip.none,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: tokens.bubble,
-            borderRadius: MisuHost.bubbleRadius,
-            boxShadow: [
-              BoxShadow(color: tokens.line, spreadRadius: MisuHost.bubbleRing),
-              CssBoxShadow(
-                color: tokens.shadow,
-                offset: const Offset(0, MisuHost.bubbleShadowOffset),
-                blur: MisuHost.bubbleShadowBlur,
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: MisuHost.bubblePadding,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: MisuHost.lineMaxWidth,
-              ),
-              child: Semantics(
-                liveRegion: true,
-                child: WholeWordText(
-                  text,
-                  style: AppType.display(
-                    MisuHost.fontSize,
-                    height: MisuHost.lineHeight / MisuHost.fontSize,
-                    color: tokens.bubbleFg,
+        SnowLedge(
+          shape: SnowShape.flat,
+          cap: MisuHost.bubbleSnowCap,
+          inset: MisuHost.bubbleSnowInset,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: tokens.bubble,
+              borderRadius: MisuHost.bubbleRadius,
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.line,
+                  spreadRadius: MisuHost.bubbleRing,
+                ),
+                CssBoxShadow(
+                  color: tokens.shadow,
+                  offset: const Offset(0, MisuHost.bubbleShadowOffset),
+                  blur: MisuHost.bubbleShadowBlur,
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: MisuHost.bubblePadding,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: MisuHost.lineMaxWidth,
+                ),
+                child: Semantics(
+                  liveRegion: true,
+                  child: WholeWordText(
+                    text,
+                    style: AppType.display(
+                      MisuHost.fontSize,
+                      height: MisuHost.lineHeight / MisuHost.fontSize,
+                      color: tokens.bubbleFg,
+                    ),
                   ),
                 ),
               ),

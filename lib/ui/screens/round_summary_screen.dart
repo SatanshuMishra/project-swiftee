@@ -18,6 +18,7 @@ import 'package:swiftie_quiz/ui/kit/section_label.dart';
 import 'package:swiftie_quiz/ui/kit/two_pane.dart';
 import 'package:swiftie_quiz/ui/kit/vinyl.dart';
 import 'package:swiftie_quiz/ui/screens/game_screen.dart';
+import 'package:swiftie_quiz/ui/seasonal/snow_ledge.dart';
 import 'package:swiftie_quiz/ui/theme/app_layout.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 import 'package:swiftie_quiz/ui/theme/app_type.dart';
@@ -353,6 +354,7 @@ class _KnownRecord extends StatelessWidget {
   static const double titleGap = 6;
   static const double titleSize = 16;
   static const double titleLineHeight = 19;
+  static const double snowCap = 8;
 
   final Track track;
   final Era? era;
@@ -366,10 +368,14 @@ class _KnownRecord extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: titleGap,
       children: [
-        AlbumSleeve(
-          size: size,
-          coverUrl: track.album.coverMedium,
-          placeholder: era == null ? null : Color(era.placeholderArgb),
+        SnowLedge(
+          shape: SnowShape.flat,
+          cap: snowCap,
+          child: AlbumSleeve(
+            size: size,
+            coverUrl: track.album.coverMedium,
+            placeholder: era == null ? null : Color(era.placeholderArgb),
+          ),
         ),
         Text(
           songTitle(track),
