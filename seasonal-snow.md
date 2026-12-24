@@ -1,6 +1,6 @@
 # seasonal-snow: Seasonal effects with a winter snow scene in both editions
 Status: parked
-Updated: 2026-12-24T01:04:14.917Z
+Updated: 2026-12-24T01:05:12.773Z
 Next ids: c6 D15 R4 S3
 
 ## Goal
@@ -44,7 +44,7 @@ Needs: R1, R2, R3.
 
 ## Open risks
 
-- R1 On the user's M4 Pro the finished app uses 5% of one core with snow falling on the menu, against a limit of 10%, and about 160 MB more memory. Playing with the snow and the hidden app are not measured. Bears on c4.
+- R1 On the user's M4 Pro the finished app uses 5% of one core with snow falling on the menu just after launch and 8.4% to 8.9% after some minutes, against a limit of 10%, and about 160 MB more memory. Playing with the snow and the hidden app are not measured. Bears on c4.
 - R2 Nothing is tried on Windows: neither the cost nor whether the window reports its place while it is dragged. The user tries the build on a real Windows PC before releasing.
 - R3 Letters can still turn into striped blocks at launch on the Mac test machine: 6 of 33 launches with snow, all in one run, and none of 33 without. The user's M4 Pro was clear in 13 of 13 launches, so the risk left is a very slow graphics chip. Bears on c1.
 
