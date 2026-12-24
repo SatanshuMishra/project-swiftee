@@ -115,6 +115,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   bool _cursorQueued = false;
   _WordsNews _wordsNews = _WordsNews.changed;
   Duration _wordsRestUntil = Duration.zero;
+  bool _wordsKnown = false;
   bool _awaitingFrame = false;
   bool _ticking = false;
 
@@ -199,14 +200,15 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _lastBounds = null;
     _stillPainted = false;
     _wordsNews = _WordsNews.changed;
+    _wordsKnown = false;
     _bounds = ref.read(windowBoundsProvider).listen(_windowMoved);
     _startTimings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(_scene, scene)) {
         return;
       }
-      _readWords();
-      _syncTimer(frameDrawn: true);
+      _syncTimer();
+      _learnWords();
     });
   }
 
@@ -267,7 +269,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     }
   }
 
-  void _syncTimer({bool frameDrawn = false}) {
+  void _syncTimer() {
     final wasFalling = _timer != null;
     if (mounted && _awake) {
       _runTimer();
@@ -275,10 +277,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       _stopTimer();
     }
     final stopped = wasFalling && _timer == null;
-    _considerWords(
-      stopped ? _WordsNews.changed : _WordsNews.none,
-      frameDrawn: frameDrawn,
-    );
+    _considerWords(stopped ? _WordsNews.changed : _WordsNews.none);
   }
 
   void _runTimer() {
@@ -301,7 +300,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _timerInterval = null;
   }
 
-  void _considerWords(_WordsNews news, {bool frameDrawn = false}) {
+  void _considerWords(_WordsNews news) {
     if (_scene == null) {
       return;
     }
@@ -309,24 +308,17 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
       _wordsNews = _WordsNews.missed;
       return;
     }
-    final scheduler = SchedulerBinding.instance;
-    final phase = scheduler.schedulerPhase;
-    if (!frameDrawn && phase == SchedulerPhase.postFrameCallbacks) {
-      scheduleMicrotask(() {
-        if (mounted) {
-          _considerWords(news);
-        }
-      });
-      return;
-    }
     if (news.index > _wordsNews.index) {
       _wordsNews = news;
     }
-    final layoutCurrent =
-        frameDrawn ||
-        (phase == SchedulerPhase.idle && !scheduler.hasScheduledFrame);
-    if (_wordsDue && layoutCurrent) {
-      _readWords();
+    final scheduler = SchedulerBinding.instance;
+    switch (scheduler.schedulerPhase) {
+      case SchedulerPhase.postFrameCallbacks:
+        scheduleMicrotask(_catchUpWithWords);
+      case SchedulerPhase.idle when !scheduler.hasScheduledFrame:
+        _catchUpWithWords();
+      case _:
+        break;
     }
     if (_wordsDue || _timer == null) {
       _awaitFrame();
@@ -334,7 +326,31 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   }
 
   bool get _wordsDue =>
-      _wordsNews != _WordsNews.none || _now() >= _wordsRestUntil;
+      _wordsNews != _WordsNews.none ||
+      (!_wordsKnown && _now() >= _wordsRestUntil);
+
+  void _catchUpWithWords() {
+    if (mounted && _seen && _wordsDue) {
+      _learnWords();
+    }
+  }
+
+  void _learnWords() {
+    final scene = _scene;
+    final frame = _frame;
+    if (scene == null || frame == null || !frame.hasSize) {
+      return;
+    }
+    final news = _wordsNews;
+    _wordsNews = _WordsNews.none;
+    if (!_wordsKnown) {
+      _readWords(scene, frame, announced: news != _WordsNews.none);
+    }
+    _placeFigures(
+      scene.words,
+      atOnce: _still || !_awake || news == _WordsNews.missed,
+    );
+  }
 
   void _awaitFrame() {
     if (_awaitingFrame) {
@@ -346,6 +362,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
 
   void _frameDrawn() {
     _awaitingFrame = false;
+    _wordsKnown = false;
     if (!mounted) {
       return;
     }
@@ -353,7 +370,6 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
     _ticking = SchedulerBinding.instance.transientCallbackCount > 0;
     _considerWords(
       wasTicking && !_ticking ? _WordsNews.changed : _WordsNews.none,
-      frameDrawn: true,
     );
   }
 
@@ -484,24 +500,19 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
   RenderBox? get _frame =>
       _frameKey.currentContext?.findRenderObject() as RenderBox?;
 
-  void _readWords() {
-    final scene = _scene;
-    final frame = _frame;
-    if (scene == null || frame == null || !frame.hasSize) {
-      return;
-    }
-    final figuresAtOnce = _still || !_awake || _wordsNews == _WordsNews.missed;
-    _wordsNews = _WordsNews.none;
+  void _readWords(SnowScene scene, RenderBox frame, {required bool announced}) {
+    _wordsKnown = true;
+    _awaitFrame();
     final now = _now();
-    final rested = now - _wordsRestUntil >= SeasonalHost.wordsEvery;
+    final nextFrameMayBeLast = announced && _timer == null;
+    final rested =
+        nextFrameMayBeLast || now - _wordsRestUntil >= SeasonalHost.wordsEvery;
     _wordsRestUntil = rested ? now : now + SeasonalHost.wordsEvery;
     scene.origin = frame;
-    final boxes = [
+    scene.words = [
       for (final layer in _layers) ...wordsAndControls(layer, frame),
     ];
-    scene.words = List.unmodifiable(boxes);
     scene.text = [for (final layer in _layers) ...wordsOf(layer, frame)];
-    _placeFigures(boxes, atOnce: figuresAtOnce);
   }
 
   double get _figureHeight {
@@ -842,7 +853,7 @@ class _SeasonalHostState extends ConsumerState<SeasonalHost> {
         if (_still) {
           _enterStill();
         }
-        _syncTimer(frameDrawn: true);
+        _syncTimer();
         _invite();
       });
     } else {

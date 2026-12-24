@@ -1071,7 +1071,10 @@ final class _WordShow {
 
   Future<void> mount({Season? season = _winter, double lift = 0}) async {
     if (_snow == null) {
-      _snow = _container(season: season);
+      _snow = _container(
+        season: season,
+        extra: [audioControllerProvider.overrideWith(_Clip.new)],
+      );
       tester.binding.addPostFrameCallback(_afterFrame);
     }
     await tester.pumpWidget(
@@ -1123,6 +1126,9 @@ final class _WordShow {
   void scrollBy(double distance) => scroll.jumpTo(scroll.offset + distance);
 
   void firstAfterFrame(void Function() act) => _firstAfterFrame = act;
+
+  void playClip() => (container.read(audioControllerProvider.notifier) as _Clip)
+      .sound(playing: true);
 
   void redrawBar() => progress.value = progress.value > 0.5 ? 0.1 : 0.9;
 
@@ -1642,6 +1648,100 @@ final List<_WordRow> _wordTable = [
     },
     fewest: 1,
     most: 2,
+  ),
+  _row(
+    'the mouse crosses an open dialog, then one frame moves the words',
+    given: _underDialog,
+    then: (show) async {
+      final mouse = await show.tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.addPointer(location: const Offset(300, 300));
+      await mouse.moveTo(const Offset(305, 300));
+      await show.frames(100);
+      await show.quiet(2000);
+      for (var x = 310; x <= 400; x += 10) {
+        await mouse.moveTo(Offset(x.toDouble(), 300));
+        await show.quiet(20);
+      }
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+      await mouse.removePointer();
+    },
+    fewest: 1,
+    most: 4,
+  ),
+  _row(
+    'a clip starts over still snow and the words move 100 ms later',
+    given: _stillScene,
+    then: (show) async {
+      show.playClip();
+      await show.frame();
+      await show.quiet(100);
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+    },
+    fewest: 1,
+    most: 2,
+  ),
+  _row(
+    'another screen takes over still snow and its next frame moves the words',
+    given: _stillScene,
+    then: (show) async {
+      await show.mount(lift: 40);
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+    },
+    fewest: 2,
+    most: 3,
+  ),
+  _row(
+    'one wheel notch over still snow and the words move 100 ms later',
+    given: _stillScene,
+    then: (show) async {
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await show.tester.sendEventToBinding(mouse.hover(const Offset(60, 80)));
+      await show.quiet(2000);
+      await show.tester.sendEventToBinding(mouse.scroll(const Offset(0, 20)));
+      await show.frame();
+      await show.quiet(100);
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+    },
+    fewest: 1,
+    most: 3,
+  ),
+  _row(
+    'reduced motion stills the snow and the next frame moves the words',
+    given: _falling,
+    then: (show) async {
+      show.calm(on: true);
+      await show.frame();
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+    },
+    fewest: 2,
+    most: 3,
+  ),
+  _row(
+    'a slow computer stills the snow and the next frame moves the words',
+    given: _falling,
+    then: (show) async {
+      show.tester.platformDispatcher.onReportTimings?.call([
+        for (var frame = 0; frame < 540; frame++) _slowFrame,
+      ]);
+      await show.frame();
+      show.move();
+      await show.frame();
+      await show.quiet(5000);
+    },
+    fewest: 2,
+    most: 3,
   ),
 ];
 
