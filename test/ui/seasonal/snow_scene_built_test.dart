@@ -174,6 +174,46 @@ void main() {
     }
   });
 
+  test(
+    'a ball dropped while built things are hidden leaves them as they were',
+    () {
+      final scene = _quietScene();
+      _snowmanAt(scene, 500);
+      _drop(scene, const Offset(200, 500), 2);
+      List<(int, double, List<double>, int, bool)> built() => [
+        for (final pile in scene.yard.piles)
+          (pile.id, pile.x, pile.balls, pile.hits, pile.standing),
+      ];
+      final before = built();
+      expect(before.map((pile) => pile.$3.length), [2, 1]);
+
+      scene.builtScale = 0;
+      for (final x in const <double>[500, 200, 150, 350, 650, 850]) {
+        final ground = scene.ground.amount;
+        final rest = scene.restLineAt(x);
+        final last = _drop(scene, Offset(x, 500), 1);
+        expect(
+          last.step(_step).y + last.radius,
+          greaterThanOrEqualTo(rest),
+          reason: 'a drop at $x',
+        );
+        expect(built(), before, reason: 'a drop at $x');
+        expect(scene.flakes.loose, greaterThan(0), reason: 'a drop at $x');
+        _settle(scene, 3);
+        expect(
+          scene.ground.amount,
+          greaterThan(ground),
+          reason: 'a drop at $x',
+        );
+      }
+
+      scene.builtScale = 1;
+      expect(built(), before);
+      _drop(scene, const Offset(500, 500), 0.8);
+      expect(scene.yard.piles.first.balls, hasLength(3));
+    },
+  );
+
   test('a built thing is told when the ground under it moves', () {
     final scene = _quietScene();
     _drop(scene, const Offset(500, 500), 2);

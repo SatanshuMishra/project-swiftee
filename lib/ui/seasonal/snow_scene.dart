@@ -559,7 +559,7 @@ final class SnowScene {
       _grip = grip.hold(seconds, strength: _strength);
       return;
     }
-    final rolled = _roll(at, grip.radius, seconds);
+    final rolled = _roll(at, grip.radius, seconds, takes: grip.makesBall);
     if (rolled != null) {
       _grip = grip.hold(
         seconds,
@@ -1071,17 +1071,8 @@ final class SnowScene {
         }
       }
     }
-    final groundY =
-        _size.height - ground.depthAt(ball.x.clamp(0, ground.width));
-    if (ball.y + ball.radius >= groundY) {
-      final amount = _burstAmount(ball.radius);
-      ground.add(ball.x.clamp(0, ground.width), amount * moundShare);
-      _burst(
-        Offset(ball.x, groundY - 2),
-        ball.radius,
-        Offset(ball.vx * 0.15, -120),
-        share: 1 - moundShare,
-      );
+    if (ball.y + ball.radius >= _groundTopAt(ball.x)) {
+      _breakOnGround(ball);
       return true;
     }
     if (ball.x < 0 || ball.x > _size.width) {
@@ -1119,6 +1110,10 @@ final class SnowScene {
     if (ball.y + ball.radius < restsOn) {
       return false;
     }
+    if (_builtScale == 0) {
+      _breakOnGround(ball);
+      return true;
+    }
     switch (met) {
       case SnowHit(:final id):
         _yard = _yard.struck(id, ball.vx);
@@ -1134,6 +1129,20 @@ final class SnowScene {
     }
     _yardChanged.tell();
     return true;
+  }
+
+  double _groundTopAt(double x) =>
+      _size.height - ground.depthAt(x.clamp(0, ground.width));
+
+  void _breakOnGround(Snowball ball) {
+    final x = ball.x.clamp(0.0, ground.width);
+    ground.add(x, _burstAmount(ball.radius) * moundShare);
+    _burst(
+      Offset(ball.x, _groundTopAt(ball.x) - 2),
+      ball.radius,
+      Offset(ball.vx * 0.15, -120),
+      share: 1 - moundShare,
+    );
   }
 
   double _pileTop(int id) {
@@ -1216,19 +1225,26 @@ final class SnowScene {
     _yardChanged.tell();
   }
 
-  double? _roll(Offset at, double radius, double seconds) {
+  double? _roll(
+    Offset at,
+    double radius,
+    double seconds, {
+    required bool takes,
+  }) {
     var touched = false;
     var scooped = 0.0;
     if (ground.width > 0 && at.dx >= 0 && at.dx <= ground.width) {
       final local = at.dy - _size.height;
       if (local + radius > -ground.depthAt(at.dx)) {
         touched = true;
-        scooped += ground.roll(
-          x: at.dx,
-          y: local,
-          radius: radius,
-          seconds: seconds,
-        );
+        if (takes) {
+          scooped += ground.roll(
+            x: at.dx,
+            y: local,
+            radius: radius,
+            seconds: seconds,
+          );
+        }
       }
     }
     for (final edge in _edges) {
@@ -1248,7 +1264,14 @@ final class SnowScene {
         continue;
       }
       touched = true;
-      scooped += bank.roll(x: x, y: local.dy, radius: radius, seconds: seconds);
+      if (takes) {
+        scooped += bank.roll(
+          x: x,
+          y: local.dy,
+          radius: radius,
+          seconds: seconds,
+        );
+      }
     }
     return touched ? scooped : null;
   }

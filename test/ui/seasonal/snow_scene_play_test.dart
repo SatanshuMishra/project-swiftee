@@ -146,6 +146,9 @@ void main() {
       (const Offset(500, 400), true),
       (const Offset(500, 400), false),
       (const Offset(800, 120), true),
+      (const Offset(500, 795), true),
+      (const Offset(500, 790), false),
+      (const Offset(200, 785), true),
     ]) {
       final scene = _scene(wanted: 0, gently: false);
       addTearDown(scene.dispose);

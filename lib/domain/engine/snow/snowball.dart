@@ -99,6 +99,8 @@ final class SnowballGrip {
 
   bool get full => area >= _largestArea - _areaTolerance;
 
+  bool get makesBall => _pickedUp || heldFor + _timeTolerance >= quickTap;
+
   SnowballGrip hold(
     double seconds, {
     double scooped = 0,
@@ -131,7 +133,7 @@ final class SnowballGrip {
     _requireFinite(vy, 'vy');
     _requireAmount(peak, 'peak');
     _requireAmount(area, 'area');
-    if (!_pickedUp && heldFor + _timeTolerance < quickTap) {
+    if (!makesBall) {
       return null;
     }
     final flicked =
