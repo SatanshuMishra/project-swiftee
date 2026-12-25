@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
-Status: parked
-Updated: 2026-12-25T08:46:43.350Z
+Status: done
+Updated: 2026-12-25T08:46:46.056Z
 Next ids: c1 D5 R5 S1
 
 ## Goal
