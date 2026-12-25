@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T07:59:32.052Z
+Updated: 2026-12-25T08:08:15.535Z
 Next ids: c1 D5 R5 S1
 
 ## Goal
@@ -38,6 +38,7 @@ The owner merges release pull request 95; then sync main, tag its merge commit v
 - Owner's request: the message of 2026-12-24 in the session that released v0.6.0, points a to d (settled snow ticks and spikes, remove the falling-snow cursor reaction, build snowmen from gathered snow, opt-in toast)
 - Earlier work: docs/decisions/2026-12-23-seasonal-effects.md and the untracked docs/specs/seasonal-snow.* package
 - Snow code: lib/domain/engine/snow/, lib/state/season_controller.dart, lib/ui/seasonal/
+- Misu's snow lines: lib/domain/engine/misu_lines.dart holds the wording of the one-time hint and of his replies to a hit on him or on the snow cat, and lib/state/misu_controller.dart when each shows
 - Prototype: https://claude.ai/artifact/1UpD6Pb679vmNkfZsRHMn2 (artifact slug 03e22cd0-cc04-412b-97b3-52c452b48243), its sources in /private/tmp/claude-501/s/917142365395/scratchpad/snow2 and its check script /private/tmp/claude-501/s/917142365395/scratchpad/snowcheck/run.cjs
 - Interview round: the message that gave the owner the prototype link holds intent lines I1 to I4 and questions Q1 to Q16, each with its recommended answer
 - interphase files: docs/specs/snow-refinements.decisions.md (answers), docs/specs/snow-refinements.record.json (seams, criteria, Steps), docs/specs/snow-refinements.guard.json (tree snapshot)
