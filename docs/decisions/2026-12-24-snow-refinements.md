@@ -30,7 +30,14 @@ The approved prototype at the link in the spec is the reference, and its numbers
 
 **Seasonal effects are off until the player says yes.** `seasonalEffects` is false by default and the save moves to version 8 with one new setting, `seasonalAnswers`, a list of strings. The step from version 7 turns seasonal effects off for everyone, records `winter` only for players who had turned them off, and takes `winter` out of `seasonalHints`; see `docs/adr/0003-seasonal-effects-wait-for-a-yes.md`. The Season invitation, a toast card that never expires, shows on the menu and the round summary while a season runs, seasonal effects are off and the player has not answered. Clicking it, or using the Settings switch, saves `winter` for good; closing it saves this winter's key, such as `winter-2026`, and a player who closes it in two winters is not asked again. Snow turned on while the app is open comes in gently: flakes rise to their full number over 3 seconds, and after 1.2 seconds the settled snow builds to its joining share over 12 seconds. Snow already on when the app starts shows at once.
 
+**Built things keep clear of words.** A snowball or snowman the player builds is drawn behind the screen and is cut away within 6 pixels of every word, the same gap settled snow keeps, so the words in front of it stay readable in both themes. `ClearOfWordsClipper` in `snow_layers.dart` makes the cut from the scene's word boxes, and it is in the tree only while something is built.
+
+**The hint waits its turn.** When Misu's snowball hint falls due while another visit shows, it comes up one beat, 520 ms, after that visit ends, as his reply to a hit does, and it is saved as seen only then. Shown in the same instant the visit ended, the screen took the two changes out of order and the hint was lost.
+
+**A toast card that can be clicked and its close button are two buttons side by side.** The close button sits beside the card's own button, at the same pixels, and no longer inside it, so the keyboard rings one of them at a time.
+
 ## Left out
 
 - Saving snowmen between launches, snowballs resting on shelves or rows, snow in Play together, sound and any new season.
 - Proof of cost on a real computer. The limits stay at 10% of one processor core more than without snow while snow falls on the menu and 20% while the player sweeps settled snow and rolls, drops and throws snowballs. Because settled snow is now redrawn whenever it changes rather than four times a second, both are measured again on the finished app, in a profile build on the owner's Mac, as the app's own processor time over 60 seconds, three times each, before the pull request is ready. 0.6.0 measured 8.9% and 16.7%.
+- Reduce Motion on a Mac. Flutter's macOS engine does not pass the system's Reduce Motion setting to the app, so on a Mac the snow keeps moving with that setting on, as it does in 0.6.0. The still picture shows wherever the setting reaches the app.
