@@ -1,7 +1,7 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T03:02:29.753Z
-Next ids: c1 D4 R4 S1
+Updated: 2026-12-25T06:26:09.764Z
+Next ids: c1 D5 R4 S1
 
 ## Goal
 
@@ -22,6 +22,7 @@ The drive entered integrate and runs it next.
 - D1 hand-off: build the approved snow refinements plan as one feature pull request: Hand the package to the pipeline drive now. The run builds the nine Steps on the FEATURE branch feat/snow-refinements, reviews them, fixes confirmed blockers and opens one pull request; only the owner merges. After the build both editions are run on a Mac copy and on the owner's Windows PC and compared with the prototype before the pull request is called ready.
 - D2 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
 - D3 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
+- D4 finish by hand: stop the drive after the first real-app test and open the pull request directly: Stopped the drive with pipeline drive stop at about 06:30Z on 2026-12-25 and finish by hand. Three failures are fixed in a separate worktree (the lost Misu hint, the doubled focus ring on a clickable toast card, words unreadable over built snowmen); the fourth (macOS Reduce Motion) is a gap in Flutter's macOS engine that 0.6.0 has too and goes in the pull request as a note. The pull request says what the hand route skipped, and lists the processor limit of check 5.19 as the owner's check.
 
 ## Open risks
 
