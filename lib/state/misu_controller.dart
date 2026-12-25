@@ -137,10 +137,11 @@ class MisuController extends Notifier<MisuState> {
     if (state.greeted) {
       return;
     }
-    state = state.copyWith(greeted: true);
-    if (_visits != MisuVisits.off) {
-      _show(_line(MisuLine.greet, now: now), MisuSide.right);
+    if (_visits == MisuVisits.off) {
+      state = state.copyWith(greeted: true);
+      return;
     }
+    _show(_line(MisuLine.greet, now: now), MisuSide.right, greeting: true);
   }
 
   void introduce() => _show(_line(MisuLine.intro), MisuSide.right, long: true);
@@ -419,9 +420,15 @@ class MisuController extends Notifier<MisuState> {
     return pick;
   }
 
-  void _show(String text, MisuSide side, {bool long = false}) {
+  void _show(
+    String text,
+    MisuSide side, {
+    bool long = false,
+    bool greeting = false,
+  }) {
     state = state.copyWith(
       visit: MisuVisit(text: text, side: side, long: long),
+      greeted: state.greeted || greeting,
     );
     _countdown();
   }
