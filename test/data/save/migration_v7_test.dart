@@ -52,31 +52,38 @@ Map<String, Object?> v6Save() => {
 };
 
 void main() {
-  test('a version 6 save loads unchanged with seasonal effects on', () {
+  test('a version 6 save loads unchanged with seasonal effects off', () {
     final input = v6Save();
 
     final result = migrateToLatest(input);
 
     expect(result.keys, v6Save().keys);
-    expect(result['version'], 7);
+    expect(result['version'], 8);
     for (final key in ['achievements', 'stats', 'updater']) {
       expect(result[key], v6Save()[key], reason: key);
     }
     final settings = result['settings']! as Map<String, Object?>;
     final before = v6Save()['settings']! as Map<String, Object?>;
-    expect(settings.keys, [...before.keys, 'seasonalEffects', 'seasonalHints']);
+    expect(settings.keys, [
+      ...before.keys,
+      'seasonalEffects',
+      'seasonalHints',
+      'seasonalAnswers',
+    ]);
     for (final MapEntry(:key, :value) in before.entries) {
       expect(settings[key], value, reason: key);
     }
-    expect(settings['seasonalEffects'], isTrue);
+    expect(settings['seasonalEffects'], isFalse);
     expect(settings['seasonalHints'], isEmpty);
+    expect(settings['seasonalAnswers'], isEmpty);
     expect(input, v6Save());
 
     final progress = GameProgress.fromJson(result);
-    expect(progress.version, 7);
+    expect(progress.version, 8);
     expect(progress.settings.saveCovers, isTrue);
-    expect(progress.settings.seasonalEffects, isTrue);
+    expect(progress.settings.seasonalEffects, isFalse);
     expect(progress.settings.seasonalHints, isEmpty);
+    expect(progress.settings.seasonalAnswers, isEmpty);
     expect(progress.toJson(), result);
     expect(GameProgress.fromJson(progress.toJson()), progress);
   });
@@ -95,6 +102,7 @@ void main() {
 
       expect(restored.settings.seasonalEffects, isFalse);
       expect(restored.settings.seasonalHints, ['winter']);
+      expect(restored.settings.seasonalAnswers, ['winter']);
       expect(
         () => restored.settings.seasonalHints.add('spring'),
         throwsUnsupportedError,

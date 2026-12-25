@@ -168,7 +168,9 @@ void main() {
         Size(1900, 1200),
       ]) {
         _sizeWindow(tester, size);
-        final scene = SnowScene(random: Random(11))..resize(size);
+        final scene = SnowScene(random: Random(11))
+          ..resize(size)
+          ..begin(gently: false);
         addTearDown(scene.dispose);
         var answered = false;
 
@@ -200,7 +202,9 @@ void main() {
   ) async {
     const size = Size(1024, 800);
     _sizeWindow(tester, size);
-    final scene = SnowScene(random: Random(5))..resize(size);
+    final scene = SnowScene(random: Random(5))
+      ..resize(size)
+      ..begin(gently: false);
     addTearDown(scene.dispose);
     await tester.pumpWidget(_player(scene: scene, answered: false));
     await tester.pump();

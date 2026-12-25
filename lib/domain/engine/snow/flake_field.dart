@@ -56,8 +56,6 @@ final class FlakeField {
   static const double _swirlUpKick = 260;
   static const double _swirlTurnSpeed = 300;
   static const double _gatherSpeed = 300;
-  static const double _stirReach = 120;
-  static const double _stirTake = 5.5;
   static const double _breeze = 13;
   static const double _sway = 9;
   static const double _bob = 8;
@@ -114,7 +112,11 @@ final class FlakeField {
 
   int get wanted => _wanted;
 
-  set wanted(int value) {
+  set wanted(int value) => _want(value, anywhere: false);
+
+  void wantAnywhere(int value) => _want(value, anywhere: true);
+
+  void _want(int value, {required bool anywhere}) {
     final target = value.clamp(0, _natural);
     var falling = this.falling;
     for (var i = _natural - 1; i >= 0 && falling > target; i--) {
@@ -131,7 +133,11 @@ final class FlakeField {
     }
     for (var i = 0; i < _natural && falling < target; i++) {
       if (_state[i] == _empty) {
-        _enterAbove(i);
+        if (anywhere) {
+          _enterAnywhere(i);
+        } else {
+          _enterAbove(i);
+        }
         falling++;
       }
     }
@@ -314,35 +320,6 @@ final class FlakeField {
     }
   }
 
-  void stir({
-    required double x,
-    required double y,
-    required double vx,
-    required double vy,
-    required double seconds,
-  }) {
-    final take = _stirTake * _clampedSeconds(seconds);
-    if (take == 0) {
-      return;
-    }
-    const reachSquared = _stirReach * _stirReach;
-    for (var i = 0; i < _capacity; i++) {
-      if (_state[i] == _empty) {
-        continue;
-      }
-      final dx = _x[i] - x;
-      final dy = _y[i] - y;
-      final distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared >= reachSquared) {
-        continue;
-      }
-      final closeness = 1 - distanceSquared / reachSquared;
-      final weight = take * closeness * closeness;
-      _vx[i] = _limit(_vx[i] + vx * weight, _speedLimit);
-      _vy[i] = _limit(_vy[i] + vy * weight, _speedLimit);
-    }
-  }
-
   double toss({
     required double x,
     required double y,
@@ -487,6 +464,17 @@ final class FlakeField {
     _x[i] = _spawnX(_width);
     _y[i] =
         -_respawnNearest - _random.nextDouble() * _entrySeconds * _fallSpeed(i);
+    _vx[i] = 0;
+    _vy[i] = _fallSpeed(i);
+    _fade[i] = 0;
+    _opacity[i] = 0;
+    _state[i] = _airborne;
+  }
+
+  void _enterAnywhere(int i) {
+    _shape(i);
+    _x[i] = _random.nextDouble() * _width;
+    _y[i] = _random.nextDouble() * _height;
     _vx[i] = 0;
     _vy[i] = _fallSpeed(i);
     _fade[i] = 0;

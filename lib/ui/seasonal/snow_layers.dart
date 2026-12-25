@@ -281,6 +281,35 @@ void _paintClearOfWords(
   canvas.restore();
 }
 
+class ClearOfWordsClipper extends CustomClipper<Path> {
+  ClearOfWordsClipper(this.scene) : super(reclip: scene.wordsMoved);
+
+  final SnowScene scene;
+
+  @override
+  Path getClip(Size size) {
+    final whole = Path()..addRect(Offset.zero & size);
+    final text = scene.text;
+    if (text.isEmpty) {
+      return whole;
+    }
+    final words = Path();
+    for (final box in text) {
+      words.addRRect(
+        RRect.fromRectAndRadius(
+          box.inflate(_wordGap),
+          const Radius.circular(_wordGap),
+        ),
+      );
+    }
+    return Path.combine(PathOperation.difference, whole, words);
+  }
+
+  @override
+  bool shouldReclip(ClearOfWordsClipper oldClipper) =>
+      !identical(oldClipper.scene, scene);
+}
+
 double _groundTop(SnowBank bank, Size size) {
   var deepest = 0.0;
   for (var x = 0.0; x <= bank.width; x += _groundSampleStep) {
@@ -387,7 +416,7 @@ class FrontSnowPainter extends CustomPainter {
     }
     final grip = scene.grip;
     final at = scene.gripAt;
-    if (grip != null && at != null && grip.gathering) {
+    if (grip != null && at != null) {
       _paintBall(canvas, at, grip.radius);
     }
     for (final splat in scene.splats) {

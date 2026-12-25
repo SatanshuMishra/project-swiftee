@@ -37,7 +37,10 @@ final DateTime _inWinter = DateTime(2026, 12, 10, 12);
 final DateTime _inAutumn = DateTime(2026, 10, 5, 12);
 
 final GameProgress _saved = defaultProgress.copyWith(
-  settings: defaultProgress.settings.copyWith(misuVisits: MisuVisits.off),
+  settings: defaultProgress.settings.copyWith(
+    misuVisits: MisuVisits.off,
+    seasonalEffects: true,
+  ),
 );
 
 final class _SnowTimers {

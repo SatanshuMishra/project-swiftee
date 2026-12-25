@@ -19,6 +19,7 @@ import 'package:swiftie_quiz/domain/models/track.dart';
 import 'package:swiftie_quiz/domain/models/updater.dart';
 import 'package:swiftie_quiz/services/audio/audio_engine.dart';
 import 'package:swiftie_quiz/services/updater/update_manifest_client.dart';
+import 'package:swiftie_quiz/services/window/system_motion.dart';
 import 'package:swiftie_quiz/state/audio_controller.dart';
 import 'package:swiftie_quiz/state/catalog_controller.dart';
 import 'package:swiftie_quiz/state/covers.dart';
@@ -27,12 +28,14 @@ import 'package:swiftie_quiz/state/game_controller.dart';
 import 'package:swiftie_quiz/state/lyrics_controller.dart';
 import 'package:swiftie_quiz/state/persistence_controller.dart';
 import 'package:swiftie_quiz/state/providers.dart';
+import 'package:swiftie_quiz/state/system_motion_controller.dart';
 import 'package:swiftie_quiz/state/toast_controller.dart';
 import 'package:swiftie_quiz/state/updater_controller.dart';
 import 'package:swiftie_quiz/ui/chrome/title_bar.dart';
 import 'package:swiftie_quiz/ui/misu/misu_host.dart';
 import 'package:swiftie_quiz/ui/overlays/achievement_toasts.dart';
 import 'package:swiftie_quiz/ui/overlays/error_screen.dart';
+import 'package:swiftie_quiz/ui/overlays/season_invite.dart';
 import 'package:swiftie_quiz/ui/overlays/toast_host.dart';
 import 'package:swiftie_quiz/ui/overlays/update_badge.dart';
 import 'package:swiftie_quiz/ui/overlays/update_modal.dart';
@@ -46,6 +49,7 @@ import 'package:swiftie_quiz/ui/screens/record_shelf_screen.dart';
 import 'package:swiftie_quiz/ui/screens/round_summary_screen.dart';
 import 'package:swiftie_quiz/ui/screens/settings_screen.dart';
 import 'package:swiftie_quiz/ui/screens/setup_screen.dart';
+import 'package:swiftie_quiz/ui/seasonal/seasonal_host.dart';
 import 'package:swiftie_quiz/ui/theme/app_motion.dart';
 import 'package:swiftie_quiz/ui/theme/app_tokens.dart';
 
@@ -140,6 +144,22 @@ final class _HeldLyrics extends LyricsController {
   Future<List<Track>> loadSourceTracks() => Completer<List<Track>>().future;
 }
 
+final class _SettableMotion implements SystemMotion {
+  final StreamController<bool> _changes = StreamController<bool>.broadcast();
+  bool now = false;
+
+  @override
+  Future<bool> reduced() async => now;
+
+  @override
+  Stream<bool> get changes => _changes.stream;
+
+  void change({required bool reduced}) {
+    now = reduced;
+    _changes.add(reduced);
+  }
+}
+
 final class _SilentEngine implements AudioEngine {
   int shutdowns = 0;
 
@@ -219,6 +239,7 @@ final class _Harness {
   );
   final _CountingManifestClient manifest = _CountingManifestClient();
   final _SilentEngine engine = _SilentEngine();
+  final _SettableMotion motion = _SettableMotion();
   _RecordingUpdater? _updater;
   Brightness platformBrightness = Brightness.dark;
   List<(Brightness, Color)> chrome = const [];
@@ -250,6 +271,7 @@ final class _Harness {
       chrome = [...chrome, (brightness, background)];
     }),
     renderFailuresProvider.overrideWithValue(failures),
+    systemMotionProvider.overrideWithValue(motion),
     if (realUpdater)
       updateManifestClientProvider.overrideWithValue(AsyncData(manifest))
     else
@@ -315,9 +337,10 @@ final class _Harness {
         .ancestor(of: find.byType(ToastHost), matching: find.byType(Stack))
         .first;
     final above = tester.widget<Stack>(aboveFinder).children;
-    expect(above, hasLength(2));
-    expect(above.first, isA<MisuHost>());
-    expect(above.last, isA<ToastHost>());
+    expect(above, hasLength(3));
+    expect(above[0], isA<MisuHost>());
+    expect(above[1], isA<ToastHost>());
+    expect(above[2], isA<SeasonInvite>());
     final frame = tester
         .widget<Stack>(
           find.ancestor(of: aboveFinder, matching: find.byType(Stack)).first,
@@ -419,6 +442,12 @@ void main() {
           harness
             ..expectOnlyScreen(screen)
             ..expectOverlaysAbove(screen);
+          expect(
+            tester.widget<SeasonalHost>(find.byType(SeasonalHost)).builds,
+            phase == GamePhase.playing
+                ? SnowFigureSize.small
+                : SnowFigureSize.large,
+          );
         },
       );
     }
@@ -925,5 +954,25 @@ void main() {
 
     expect(response, AppExitResponse.exit);
     expect(harness.engine.shutdowns, 1);
+  });
+
+  testWidgets('the whole app goes still while the system asks for less '
+      'motion, and moves again when it stops asking', (tester) async {
+    final harness = _Harness(tester)..motion.now = true;
+    await harness.launch();
+    await tester.pump();
+    BuildContext inside() => tester.element(find.byType(AppTitleBar));
+
+    expect(AppMotion.reduced(inside()), isTrue);
+
+    harness.motion.change(reduced: false);
+    await tester.pump();
+    await tester.pump();
+    expect(AppMotion.reduced(inside()), isFalse);
+
+    harness.motion.change(reduced: true);
+    await tester.pump();
+    await tester.pump();
+    expect(AppMotion.reduced(inside()), isTrue);
   });
 }

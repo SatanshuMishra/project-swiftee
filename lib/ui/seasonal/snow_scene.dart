@@ -5,11 +5,16 @@ import 'package:flutter/rendering.dart';
 import 'package:swiftie_quiz/domain/engine/snow/flake_field.dart';
 import 'package:swiftie_quiz/domain/engine/snow/snow_bank.dart';
 import 'package:swiftie_quiz/domain/engine/snow/snow_pace.dart';
+import 'package:swiftie_quiz/domain/engine/snow/snow_yard.dart';
 import 'package:swiftie_quiz/domain/engine/snow/snowball.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_figures.dart';
 import 'package:swiftie_quiz/ui/seasonal/snow_palette.dart';
 
-enum SnowTargetKind { misu, snowMisu, snowman }
+enum SnowTargetKind { misu, snowMisu }
+
+enum _Start { waiting, atOnce, gently }
+
+double _smoothstep(double t) => t * t * (3 - 2 * t);
 
 @immutable
 final class SnowSplat {
@@ -50,9 +55,10 @@ final class StandingFigure {
 }
 
 final class _FigureSlot {
-  _FigureSlot(this.kind);
+  _FigureSlot(this.kind, {required this.waitLeft});
 
   final SnowFigureKind kind;
+  double waitLeft;
   SnowFigure figure = const SnowFigure();
   Rect? place;
   Rect? box;
@@ -113,7 +119,7 @@ final class SnowLedgeEdge {
   double _visibleFrom = 0;
   bool _shedding = false;
   bool _filled = false;
-  bool _pushed = false;
+  int _toldRevision = -1;
   bool _disposed = false;
 
   Listenable get changes => _changes;
@@ -154,11 +160,19 @@ final class SnowLedgeEdge {
     }
     _visibleFrom = bankVisibleFrom;
     bank.resize(bankWidth, visibleFrom: bankVisibleFrom);
-    if (!_filled && bankWidth > 0) {
-      _filled = true;
-      if (!_shedding) {
-        bank.fill(_scene?.startShare ?? SnowScene.joiningShare);
-      }
+    final scene = _scene;
+    if (scene == null || scene._fillsNewEdges) {
+      _fillNow();
+    }
+  }
+
+  void _fillNow() {
+    if (_filled || bank.width <= 0) {
+      return;
+    }
+    _filled = true;
+    if (!_shedding) {
+      bank.fill(_scene?.startShare ?? SnowScene.joiningShare);
     }
   }
 
@@ -195,20 +209,32 @@ final class SnowScene {
     : _random = random,
       _natural = natural,
       _capacity = natural + loose,
-      flakes = FlakeField(random: random, natural: natural, loose: loose);
+      flakes = FlakeField(random: random, natural: natural, loose: loose) {
+    flakes.wanted = 0;
+  }
 
   static const double joiningShare = 0.62;
   static const double stillShare = 0.85;
   static const double groundCap = 30;
-  static const double tellEvery = 0.25;
   static const int edgeTakesOf = 4;
   static const int edgeTakesIn = 10;
-  static const double gatherReach = 280;
+  static const double gatherReach = 150;
   static const double figureFade = 0.3;
   static const int fewestBurst = 10;
   static const int mostBurst = 34;
   static const double burstPiece = 17;
   static const double moundShare = 0.35;
+  static const double figureWaitAtOnce = 2;
+  static const double figureWaitGently = 15;
+  static const double powerSeconds = 3;
+  static const double liftWait = 1.2;
+  static const double liftSeconds = 12;
+  static const double anywhereUntilBuilt = 0.3;
+  static const double throwSpotNearest = 180;
+  static const int throwSpotTries = 12;
+  static const double pileDressedAfter = 1.4;
+  static const double snowMisuDepth = 4;
+  static const double snowMisuWiden = 0.35;
 
   final Random _random;
   final int _natural;
@@ -223,6 +249,7 @@ final class SnowScene {
   final _Notifier _look = _Notifier();
   final _Notifier _figuresChanged = _Notifier();
   final _Notifier _wordsMoved = _Notifier();
+  final _Notifier _yardChanged = _Notifier();
   final List<_FigureSlot> _figures = [];
   List<Snowball> _balls = const [];
   List<_MisuThrow> _misuThrows = const [];
@@ -237,9 +264,18 @@ final class SnowScene {
   Color _era = SnowPalette.neutralEra;
   double _strength = 1;
   double startShare = joiningShare;
-  double _tellClock = 0;
   bool _groundFilled = false;
-  bool _groundPushed = false;
+  int _groundTold = -1;
+  _Start _start = _Start.waiting;
+  double _wanted = 0;
+  double _sinceBegin = 0;
+  bool _arriving = false;
+  bool _scatterDue = false;
+  int _scattered = 0;
+  SnowYard _yard = const SnowYard();
+  double _builtScale = 1;
+  List<double> _restLinesTold = const [];
+  Offset? _lastThrowSpot;
   int _steps = 0;
   int _cursor = 0;
   bool _disposed = false;
@@ -290,6 +326,104 @@ final class SnowScene {
 
   Listenable get wordsMoved => _wordsMoved;
 
+  Listenable get yardChanged => _yardChanged;
+
+  SnowYard get yard => _yard;
+
+  double get builtScale => _builtScale;
+
+  set builtScale(double value) {
+    if (!value.isFinite || value < 0) {
+      throw ArgumentError.value(value, 'builtScale', 'must be 0 or more');
+    }
+    _builtScale = value;
+  }
+
+  double get wanted => _wanted;
+
+  set wanted(double value) {
+    if (!value.isFinite || value < 0) {
+      throw ArgumentError.value(value, 'wanted', 'must be 0 or more');
+    }
+    _wanted = value;
+    _askFlakes();
+  }
+
+  double get power => switch (_start) {
+    _Start.waiting => 0,
+    _Start.atOnce => 1,
+    _Start.gently => _arriving ? min(1.0, _sinceBegin / powerSeconds) : 1,
+  };
+
+  bool get arriving => _arriving;
+
+  double get figureWait =>
+      _start == _Start.gently ? figureWaitGently : figureWaitAtOnce;
+
+  bool get _fillsNewEdges => switch (_start) {
+    _Start.waiting => false,
+    _Start.atOnce => true,
+    _Start.gently => !_arriving,
+  };
+
+  double get _built => switch (_start) {
+    _Start.waiting => 0,
+    _Start.atOnce => 1,
+    _Start.gently =>
+      _arriving
+          ? _smoothstep(
+              ((_sinceBegin - liftWait) / liftSeconds).clamp(0.0, 1.0),
+            )
+          : 1,
+  };
+
+  bool get yardBusy => _yard.piles.any(
+    (pile) =>
+        !pile.standing || pile.sway != 0 || pile.sinceLanded < pileDressedAfter,
+  );
+
+  void begin({required bool gently}) {
+    if (_start != _Start.waiting) {
+      return;
+    }
+    _start = gently ? _Start.gently : _Start.atOnce;
+    _sinceBegin = 0;
+    _arriving = gently;
+    _scatterDue = !gently;
+    _askFlakes();
+    if (!gently) {
+      _fillGroundIfDue();
+      for (final edge in _edges) {
+        edge._fillNow();
+      }
+    }
+  }
+
+  double restLineAt(double x) =>
+      _size.height - (ground.depthAt(x) * 0.5 - 2).clamp(2.0, 7.0);
+
+  bool looseSnowballAt(Offset at) => _looseSnowballAt(at) != null;
+
+  Offset nextThrowSpot(Size size) {
+    Offset draw() => Offset(
+      size.width * (0.15 + 0.7 * _random.nextDouble()),
+      size.height * (0.14 + 0.51 * _random.nextDouble()),
+    );
+    var spot = draw();
+    final last = _lastThrowSpot;
+    if (last != null) {
+      for (
+        var tries = 0;
+        tries < throwSpotTries && (spot - last).distance < throwSpotNearest;
+        tries++
+      ) {
+        spot = draw();
+      }
+    }
+    _lastThrowSpot = spot;
+    return spot;
+  }
+
   SnowballGrip? get grip => _grip;
 
   Offset? get gripAt => _gripAt;
@@ -324,7 +458,10 @@ final class SnowScene {
   ]);
 
   bool get figuresMoving => _figures.any(
-    (slot) => slot.figure.moving || slot.place != slot.box || slot.shown < 1,
+    (slot) =>
+        (slot.waitLeft <= 0 && slot.figure.moving) ||
+        slot.place != slot.box ||
+        slot.shown < 1,
   );
 
   bool get busy =>
@@ -332,7 +469,8 @@ final class SnowScene {
       _balls.isNotEmpty ||
       _misuThrows.isNotEmpty ||
       _splats.isNotEmpty ||
-      figuresMoving;
+      figuresMoving ||
+      yardBusy;
 
   void splatAt(double x, double y) {
     _splats = List.unmodifiable([..._splats, SnowSplat(x: x, y: y, age: 0)]);
@@ -355,7 +493,12 @@ final class SnowScene {
 
   void placeFigure(SnowFigureKind kind, Rect? place, {bool now = false}) {
     final slot = _slotOf(kind);
-    final settled = slot.box == place && slot.shown == (place == null ? 0 : 1);
+    final stands =
+        slot.waitLeft <= 0 && (slot.figure.complete || slot.figure.fallen);
+    final settled =
+        slot.box == place &&
+        slot.shown == (place == null ? 0 : 1) &&
+        (place == null || stands);
     if (slot.place == place && (!now || settled)) {
       return;
     }
@@ -363,6 +506,10 @@ final class SnowScene {
     if (now) {
       slot.box = place;
       slot.shown = place == null ? 0 : 1;
+      if (place != null && !stands) {
+        slot.waitLeft = 0;
+        slot.figure = const SnowFigure.standing();
+      }
     }
     _figuresChanged.tell();
   }
@@ -389,7 +536,15 @@ final class SnowScene {
   }
 
   void startGrip(Offset at) {
-    _grip = const SnowballGrip();
+    final id = _looseSnowballAt(at);
+    final (yard, radius) = id == null ? (_yard, null) : _yard.pickedUp(id);
+    if (radius != null) {
+      _yard = yard;
+      _yardChanged.tell();
+      _grip = SnowballGrip.pickedUp(radius);
+    } else {
+      _grip = const SnowballGrip();
+    }
     _gripAt = at;
     _air.tell();
   }
@@ -400,21 +555,38 @@ final class SnowScene {
       return;
     }
     _gripAt = at;
-    final scooped = grip.gathering
-        ? flakes.gather(
-            x: at.dx,
-            y: at.dy,
-            reach: gatherReach,
-            radius: grip.radius,
-            seconds: seconds,
-          )
-        : 0.0;
-    _grip = grip.hold(seconds, scooped: scooped / burstPiece);
+    if (grip.full) {
+      _grip = grip.hold(seconds, strength: _strength);
+      return;
+    }
+    final rolled = _roll(at, grip.radius, seconds, takes: grip.makesBall);
+    if (rolled != null) {
+      _grip = grip.hold(
+        seconds,
+        scooped: rolled,
+        strength: _strength,
+        rolling: true,
+      );
+      return;
+    }
+    final gathered = flakes.gather(
+      x: at.dx,
+      y: at.dy,
+      reach: gatherReach,
+      radius: grip.radius,
+      seconds: seconds,
+    );
+    _grip = grip.hold(
+      seconds,
+      scooped: gathered / burstPiece,
+      strength: _strength,
+    );
   }
 
   Snowball? releaseGrip({
     required Offset at,
     required Offset velocity,
+    required double peak,
     List<SnowTarget> targets = const [],
   }) {
     final grip = _grip;
@@ -428,13 +600,10 @@ final class SnowScene {
       y: at.dy,
       vx: velocity.dx,
       vy: velocity.dy,
+      peak: peak,
       targets: targets,
     );
-    if (ball == null) {
-      if (grip.gathering) {
-        _burst(at, grip.radius, Offset.zero);
-      }
-    } else {
+    if (ball != null) {
       _balls = List.unmodifiable([..._balls, ball]);
     }
     _air.tell();
@@ -442,14 +611,14 @@ final class SnowScene {
   }
 
   void dropGrip() {
-    final grip = _grip;
     final at = _gripAt;
-    _grip = null;
-    _gripAt = null;
-    if (grip != null && at != null && grip.gathering) {
-      _burst(at, grip.radius, Offset.zero);
+    if (_grip == null || at == null) {
+      _grip = null;
+      _gripAt = null;
+      _air.tell();
+      return;
     }
-    _air.tell();
+    releaseGrip(at: at, velocity: Offset.zero, peak: 0);
   }
 
   List<SnowTarget> activeTargets() => [
@@ -507,15 +676,27 @@ final class SnowScene {
     if (size == _size) {
       return;
     }
+    final before = _size;
     _size = size;
     flakes.resize(size.width, size.height);
     ground.resize(size.width);
-    if (!_groundFilled && size.width > 0) {
-      _groundFilled = true;
-      ground.fill(startShare * _strength);
+    if (before.width > 0 && size.width > 0 && _yard.piles.isNotEmpty) {
+      _yard = _yard.resized(before.width, size.width);
+      _yardChanged.tell();
     }
+    _fillGroundIfDue();
+    _scatterIfDue();
+    _groundTold = ground.revision;
     _groundChanges.tell();
     _air.tell();
+  }
+
+  void _fillGroundIfDue() {
+    if (_groundFilled || !_fillsNewEdges || _size.width <= 0) {
+      return;
+    }
+    _groundFilled = true;
+    ground.fill(startShare * _strength);
   }
 
   void join(SnowLedgeEdge edge, RenderBox render) {
@@ -551,6 +732,9 @@ final class SnowScene {
       throw ArgumentError.value(seconds, 'seconds', 'must be 0 or more');
     }
     _steps++;
+    _stepArrival(seconds);
+    _scatterIfDue();
+    _scatterDue = false;
     for (final edge in _edges) {
       edge._toLocal = _toLocalOf(edge);
     }
@@ -561,19 +745,16 @@ final class SnowScene {
       edge.bank.settle(seconds, strength: _strength);
     }
     _stepBalls(seconds);
+    _stepYard(seconds);
+    _tellIfRestLinesMoved();
     _stepFigures(seconds);
-    _tellClock += seconds;
-    final quarter = _tellClock >= tellEvery;
-    if (quarter) {
-      _tellClock = 0;
-    }
-    if (quarter || _groundPushed) {
-      _groundPushed = false;
+    if (ground.revision != _groundTold) {
+      _groundTold = ground.revision;
       _groundChanges.tell();
     }
     for (final edge in _edges.toList()) {
-      if (quarter || edge._pushed) {
-        edge._pushed = false;
+      if (edge.bank.revision != edge._toldRevision) {
+        edge._toldRevision = edge.bank.revision;
         edge.tell();
       }
     }
@@ -581,21 +762,78 @@ final class SnowScene {
   }
 
   void tellAll() {
+    _groundTold = ground.revision;
     _groundChanges.tell();
     for (final edge in _edges.toList()) {
+      edge._toldRevision = edge.bank.revision;
       edge.tell();
     }
     _air.tell();
   }
 
   void fillAll(double share) {
+    _arriving = false;
+    _groundFilled = true;
     ground.fill(share * _strength);
     for (final edge in _edges) {
+      if (edge.bank.width > 0) {
+        edge._filled = true;
+      }
       if (!edge._shedding) {
         edge.bank.fill(share * _strength);
       }
     }
+    _askFlakes();
     tellAll();
+  }
+
+  void _askFlakes() {
+    final count = (_wanted * power).round();
+    if (_start == _Start.gently && _arriving && _built < anywhereUntilBuilt) {
+      flakes.wantAnywhere(count);
+    } else {
+      flakes.wanted = count;
+    }
+    _scatterIfDue();
+  }
+
+  void _scatterIfDue() {
+    if (!_scatterDue || _size.isEmpty) {
+      return;
+    }
+    final falling = flakes.falling;
+    if (falling != _scattered) {
+      _scattered = falling;
+      flakes.scatter();
+    }
+  }
+
+  void _stepArrival(double seconds) {
+    if (!_arriving) {
+      return;
+    }
+    _sinceBegin += seconds;
+    _askFlakes();
+    final lifting = _sinceBegin - liftWait;
+    if (lifting > 0) {
+      final share = joiningShare * _smoothstep(min(1.0, lifting / liftSeconds));
+      ground.raise(share * _strength);
+      for (final edge in _edges) {
+        if (!edge._shedding) {
+          edge.bank.raise(share);
+        }
+      }
+    }
+    if (_sinceBegin >= powerSeconds && lifting >= liftSeconds) {
+      _arriving = false;
+      _groundFilled = true;
+      for (final edge in _edges) {
+        if (edge.bank.width > 0) {
+          edge._filled = true;
+        }
+      }
+      _askFlakes();
+    }
   }
 
   void brush({
@@ -616,7 +854,6 @@ final class SnowScene {
       (point) => Offset(point.dx, point.dy + _size.height),
       Offset(to.dx - from.dx, to.dy - from.dy) / max(seconds, 1 / 120),
     );
-    _groundPushed = true;
     for (final edge in _edges.toList()) {
       final toLocal = _toLocalOf(edge);
       if (toLocal == null || edge.bank.width <= 0) {
@@ -643,7 +880,6 @@ final class SnowScene {
           Offset(to.dx - from.dx, to.dy - from.dy) / max(seconds, 1 / 120),
         );
       }
-      edge._pushed = true;
     }
   }
 
@@ -655,7 +891,6 @@ final class SnowScene {
       (point) => Offset(point.dx, point.dy + _size.height),
       Offset(-move.dx * 4, -60),
     );
-    _groundPushed = true;
     for (final edge in _edges.toList()) {
       final toScene = _toSceneOf(edge);
       final loose = edge.bank.slosh(move.dx);
@@ -670,7 +905,6 @@ final class SnowScene {
           Offset(-move.dx * 4, -60),
         );
       }
-      edge._pushed = true;
     }
   }
 
@@ -682,7 +916,6 @@ final class SnowScene {
       (point) => Offset(point.dx, point.dy + _size.height),
       null,
     );
-    _groundPushed = true;
     for (final edge in _edges.toList()) {
       final toScene = _toSceneOf(edge);
       final loose = edge.bank.shed(share);
@@ -697,7 +930,6 @@ final class SnowScene {
           null,
         );
       }
-      edge._pushed = true;
     }
   }
 
@@ -732,6 +964,7 @@ final class SnowScene {
     _look.dispose();
     _figuresChanged.dispose();
     _wordsMoved.dispose();
+    _yardChanged.dispose();
   }
 
   _FigureSlot _slotOf(SnowFigureKind kind) {
@@ -740,7 +973,7 @@ final class SnowScene {
         return slot;
       }
     }
-    final slot = _FigureSlot(kind);
+    final slot = _FigureSlot(kind, waitLeft: figureWait);
     _figures.add(slot);
     return slot;
   }
@@ -749,7 +982,9 @@ final class SnowScene {
     var changed = false;
     for (final slot in _figures) {
       final before = slot.figure;
-      if (before.moving) {
+      if (slot.box != null && slot.waitLeft > 0) {
+        slot.waitLeft = max(0, slot.waitLeft - seconds);
+      } else if (before.moving) {
         slot.figure = before.step(seconds);
         changed = true;
       }
@@ -800,49 +1035,245 @@ final class SnowScene {
     final flying = <Snowball>[];
     for (final ball in _balls) {
       final next = ball.step(seconds);
-      final at = Offset(next.x, next.y);
-      SnowTarget? struck;
-      for (final target in targets) {
-        if (next.hits(target)) {
-          struck = target;
-          break;
-        }
+      final gone = next.thrown
+          ? _thrownBallEnds(next, targets)
+          : _droppedBallEnds(next);
+      if (!gone) {
+        flying.add(next);
       }
-      if (struck != null) {
-        final kind = SnowTargetKind.values.byName(struck.id);
-        _burst(at, next.radius, Offset(next.vx * 0.2, -80));
+    }
+    _balls = List.unmodifiable(flying);
+  }
+
+  bool _thrownBallEnds(Snowball ball, List<SnowTarget> targets) {
+    final at = Offset(ball.x, ball.y);
+    for (final target in targets) {
+      if (ball.hits(target)) {
+        final kind = SnowTargetKind.values.byName(target.id);
+        _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
         switch (kind) {
-          case SnowTargetKind.snowman:
-            strikeFigure(SnowFigureKind.snowman, next.vx);
           case SnowTargetKind.snowMisu:
-            strikeFigure(SnowFigureKind.snowMisu, next.vx);
+            strikeFigure(SnowFigureKind.snowMisu, ball.vx);
           case SnowTargetKind.misu:
             break;
         }
-        onHit?.call(kind, next);
-        continue;
+        onHit?.call(kind, ball);
+        return true;
       }
-      final groundY =
-          _size.height - ground.depthAt(next.x.clamp(0, ground.width));
-      if (next.y + next.radius >= groundY) {
-        final amount = _burstAmount(next.radius);
-        ground.add(next.x.clamp(0, ground.width), amount * moundShare);
-        _groundPushed = true;
-        _burst(
-          Offset(next.x, groundY - 2),
-          next.radius,
-          Offset(next.vx * 0.15, -120),
-          share: 1 - moundShare,
-        );
-        continue;
-      }
-      if (next.x < 0 || next.x > _size.width) {
-        _burst(at, next.radius, Offset(-next.vx * 0.2, -60));
-        continue;
-      }
-      flying.add(next);
     }
-    _balls = List.unmodifiable(flying);
+    if (_builtScale > 0) {
+      for (final pile in _yard.piles) {
+        if (pile.standing && ball.hits(_pileTarget(pile))) {
+          _yard = _yard.struck(pile.id, ball.vx);
+          _yardChanged.tell();
+          _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
+          return true;
+        }
+      }
+    }
+    if (ball.y + ball.radius >= _groundTopAt(ball.x)) {
+      _breakOnGround(ball);
+      return true;
+    }
+    if (ball.x < 0 || ball.x > _size.width) {
+      _burst(at, ball.radius, Offset(-ball.vx * 0.2, -60));
+      return true;
+    }
+    return false;
+  }
+
+  bool _droppedBallEnds(Snowball ball) {
+    final at = Offset(ball.x, ball.y);
+    final snowMisu = _standingSnowMisu();
+    if (snowMisu != null) {
+      final widen = snowMisuWiden * ball.radius;
+      final bottom = ball.y + ball.radius;
+      if (ball.x >= snowMisu.left - widen &&
+          ball.x <= snowMisu.right + widen &&
+          bottom >= snowMisu.top + snowMisuDepth &&
+          ball.y - ball.radius <= snowMisu.bottom) {
+        _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
+        strikeFigure(SnowFigureKind.snowMisu, ball.vx);
+        onHit?.call(SnowTargetKind.snowMisu, ball);
+        return true;
+      }
+    }
+    final width = _size.width;
+    if (width <= 0) {
+      return ball.y - ball.radius > _size.height;
+    }
+    final met = _yard.meeting(ball.x, ball.radius, drawnAt: _builtScale);
+    final restsOn = switch (met) {
+      SnowStack(:final id) || SnowHit(:final id) => _pileTop(id),
+      SnowGround() => restLineAt(ball.x.clamp(0, width)),
+    };
+    if (ball.y + ball.radius < restsOn) {
+      return false;
+    }
+    if (_builtScale == 0) {
+      _breakOnGround(ball);
+      return true;
+    }
+    switch (met) {
+      case SnowHit(:final id):
+        _yard = _yard.struck(id, ball.vx);
+        _burst(at, ball.radius, Offset(ball.vx * 0.2, -80));
+      case SnowStack():
+      case SnowGround():
+        _yard = _yard.landed(
+          x: ball.x,
+          radius: ball.radius,
+          width: width,
+          drawnAt: _builtScale,
+        );
+    }
+    _yardChanged.tell();
+    return true;
+  }
+
+  double _groundTopAt(double x) =>
+      _size.height - ground.depthAt(x.clamp(0, ground.width));
+
+  void _breakOnGround(Snowball ball) {
+    final x = ball.x.clamp(0.0, ground.width);
+    ground.add(x, _burstAmount(ball.radius) * moundShare);
+    _burst(
+      Offset(ball.x, _groundTopAt(ball.x) - 2),
+      ball.radius,
+      Offset(ball.vx * 0.15, -120),
+      share: 1 - moundShare,
+    );
+  }
+
+  double _pileTop(int id) {
+    for (final pile in _yard.piles) {
+      if (pile.id == id) {
+        return restLineAt(pile.x) - pile.height * _builtScale;
+      }
+    }
+    throw StateError('the yard holds no pile $id');
+  }
+
+  SnowTarget _pileTarget(SnowPile pile) {
+    final bottom = restLineAt(pile.x);
+    final radius = pile.bottom * _builtScale;
+    final height = pile.height * _builtScale;
+    return SnowTarget(
+      id: 'pile',
+      left: pile.x - radius,
+      top: bottom - height,
+      width: 2 * radius,
+      height: height,
+    );
+  }
+
+  Rect? _standingSnowMisu() {
+    for (final slot in _figures) {
+      final box = slot.box;
+      if (slot.kind == SnowFigureKind.snowMisu &&
+          box != null &&
+          slot.shown >= 0.5 &&
+          slot.waitLeft <= 0 &&
+          !slot.figure.fallen &&
+          slot.figure.risen >= 0.5) {
+        return box;
+      }
+    }
+    return null;
+  }
+
+  int? _looseSnowballAt(Offset at) {
+    if (_builtScale == 0) {
+      return null;
+    }
+    for (final pile in _yard.piles) {
+      if (!pile.standing || pile.snowman) {
+        continue;
+      }
+      final radius = pile.bottom * _builtScale;
+      final centre = Offset(pile.x, restLineAt(pile.x) - radius);
+      if ((at - centre).distance <= radius) {
+        return pile.id;
+      }
+    }
+    return null;
+  }
+
+  void _stepYard(double seconds) {
+    if (_yard.piles.isEmpty) {
+      return;
+    }
+    final wasBusy = yardBusy;
+    _yard = _yard.step(seconds);
+    if (wasBusy || yardBusy) {
+      _yardChanged.tell();
+    }
+  }
+
+  void _tellIfRestLinesMoved() {
+    final piles = _yard.piles;
+    var moved = piles.length != _restLinesTold.length;
+    for (var i = 0; !moved && i < piles.length; i++) {
+      moved = restLineAt(piles[i].x) != _restLinesTold[i];
+    }
+    if (!moved) {
+      return;
+    }
+    _restLinesTold = List.unmodifiable([
+      for (final pile in piles) restLineAt(pile.x),
+    ]);
+    _yardChanged.tell();
+  }
+
+  double? _roll(
+    Offset at,
+    double radius,
+    double seconds, {
+    required bool takes,
+  }) {
+    var touched = false;
+    var scooped = 0.0;
+    if (ground.width > 0 && at.dx >= 0 && at.dx <= ground.width) {
+      final local = at.dy - _size.height;
+      if (local + radius > -ground.depthAt(at.dx)) {
+        touched = true;
+        if (takes) {
+          scooped += ground.roll(
+            x: at.dx,
+            y: local,
+            radius: radius,
+            seconds: seconds,
+          );
+        }
+      }
+    }
+    for (final edge in _edges) {
+      final toLocal = _toLocalOf(edge);
+      final bank = edge.bank;
+      if (toLocal == null || edge._shedding || bank.width <= 0) {
+        continue;
+      }
+      final local = MatrixUtils.transformPoint(toLocal, at);
+      final x = local.dx - edge._inset;
+      if (x < max(0.0, edge._visibleFrom) || x > bank.width) {
+        continue;
+      }
+      final line = bank.edgeAt(x);
+      final surface = line - bank.depthAt(x);
+      if (local.dy + radius <= surface || local.dy - radius >= line) {
+        continue;
+      }
+      touched = true;
+      if (takes) {
+        scooped += bank.roll(
+          x: x,
+          y: local.dy,
+          radius: radius,
+          seconds: seconds,
+        );
+      }
+    }
+    return touched ? scooped : null;
   }
 
   double _burstAmount(double radius) =>
@@ -859,7 +1290,6 @@ final class SnowScene {
   void _shed(SnowLedgeEdge edge) {
     final toScene = _toSceneOf(edge);
     final loose = edge.bank.shed(1);
-    edge._pushed = true;
     if (toScene == null || loose.isEmpty) {
       return;
     }

@@ -7,7 +7,7 @@ import 'package:swiftie_quiz/domain/models/game_types.dart';
 import 'package:swiftie_quiz/domain/models/progress.dart';
 
 const Map<String, Object?> defaultProgressJson = {
-  'version': 7,
+  'version': 8,
   'achievements': <String, Object?>{},
   'stats': {
     'totalCorrect': 0,
@@ -26,8 +26,9 @@ const Map<String, Object?> defaultProgressJson = {
     'nickname': null,
     'togetherLink': null,
     'saveCovers': false,
-    'seasonalEffects': true,
+    'seasonalEffects': false,
     'seasonalHints': <Object?>[],
+    'seasonalAnswers': <Object?>[],
   },
   'updater': {
     'autoCheckEnabled': true,
@@ -39,7 +40,7 @@ const Map<String, Object?> defaultProgressJson = {
 
 const String defaultSaveJson = '''
 {
-  "version": 7,
+  "version": 8,
   "achievements": {},
   "stats": {
     "totalCorrect": 0,
@@ -58,8 +59,9 @@ const String defaultSaveJson = '''
     "nickname": null,
     "togetherLink": null,
     "saveCovers": false,
-    "seasonalEffects": true,
-    "seasonalHints": []
+    "seasonalEffects": false,
+    "seasonalHints": [],
+    "seasonalAnswers": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -71,7 +73,7 @@ const String defaultSaveJson = '''
 
 const String populatedSaveJson = '''
 {
-  "version": 7,
+  "version": 8,
   "achievements": {
     "first_meow": {
       "unlocked": true,
@@ -105,8 +107,9 @@ const String populatedSaveJson = '''
     "nickname": null,
     "togetherLink": null,
     "saveCovers": false,
-    "seasonalEffects": true,
-    "seasonalHints": []
+    "seasonalEffects": false,
+    "seasonalHints": [],
+    "seasonalAnswers": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -277,7 +280,7 @@ void main() {
       expect(defaultProgress.toJson(), defaultProgressJson);
     });
 
-    test('pretty-printed defaultProgress keeps the Tauri layout at v7', () {
+    test('pretty-printed defaultProgress keeps the Tauri layout at v8', () {
       expect(prettyEncoder.convert(defaultProgress.toJson()), defaultSaveJson);
     });
 
@@ -446,10 +449,11 @@ void main() {
         'nickname': 'Sam',
         'togetherLink': null,
         'saveCovers': false,
-        'seasonalEffects': true,
+        'seasonalEffects': false,
         'seasonalHints': <Object?>[],
+        'seasonalAnswers': <Object?>[],
       });
-      expect(defaultProgress.version, 7);
+      expect(defaultProgress.version, 8);
       expect(defaultProgress.settings.misuVisits, MisuVisits.sometimes);
       expect(defaultProgress.settings.nickname, isNull);
     });
@@ -515,6 +519,7 @@ void main() {
         'saveCovers',
         'seasonalEffects',
         'seasonalHints',
+        'seasonalAnswers',
       ]);
       expect(objectAt(output, 'updater').keys, [
         'autoCheckEnabled',
@@ -667,6 +672,20 @@ void main() {
           'volume': 0.8,
           'seasonalHints': null,
         }),
+        'non-list seasonalAnswers': withEntry(loadRsV1Save, 'settings', {
+          'theme': 'dark',
+          'volume': 0.8,
+          'seasonalAnswers': 'winter',
+        }),
+        'non-string seasonalAnswers entry': withEntry(
+          loadRsV1Save,
+          'settings',
+          {
+            'theme': 'dark',
+            'volume': 0.8,
+            'seasonalAnswers': ['winter', 2026],
+          },
+        ),
       };
 
       for (final MapEntry(key: label, value: save) in invalidSaves.entries) {
@@ -681,7 +700,7 @@ void main() {
     test('progress.rs test_default_progress', () {
       const progress = defaultProgress;
 
-      expect(progress.version, 7);
+      expect(progress.version, 8);
       expect(progress.stats.totalCorrect, 0);
       expect(progress.stats.totalLyricsCorrect, 0);
       expect(progress.stats.nameThaSongCorrect, 0);
@@ -969,6 +988,13 @@ void main() {
         settings.copyWith(misuVisits: MisuVisits.off).misuVisits,
         MisuVisits.off,
       );
+      final answered = settings.copyWith(seasonalAnswers: ['winter-2026']);
+      expect(answered.seasonalAnswers, ['winter-2026']);
+      expect(answered.copyWith().seasonalAnswers, ['winter-2026']);
+      expect(
+        () => answered.seasonalAnswers.add('winter'),
+        throwsUnsupportedError,
+      );
     });
 
     test('equal content gives equal values and hash codes', () {
@@ -1000,6 +1026,22 @@ void main() {
               settings: a.settings.copyWith(misuVisits: MisuVisits.sometimes),
             ),
         isFalse,
+      );
+      final answered = a.copyWith(
+        settings: a.settings.copyWith(seasonalAnswers: ['winter']),
+      );
+      expect(a == answered, isFalse);
+      expect(
+        answered,
+        a.copyWith(settings: a.settings.copyWith(seasonalAnswers: ['winter'])),
+      );
+      expect(
+        answered.hashCode,
+        a
+            .copyWith(
+              settings: a.settings.copyWith(seasonalAnswers: ['winter']),
+            )
+            .hashCode,
       );
       expect(
         a ==

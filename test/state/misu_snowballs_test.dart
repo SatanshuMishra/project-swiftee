@@ -57,10 +57,11 @@ ProviderContainer _container(
     ],
   );
   final game = container.read(gameControllerProvider.notifier);
-  if (progress != null) {
-    game.setProgress(progress);
-  }
+  final start = progress ?? defaultProgress;
   game
+    ..setProgress(
+      start.copyWith(settings: start.settings.copyWith(seasonalEffects: true)),
+    )
     ..setMisuVisits(visits)
     ..setNickname('Sam');
   container.read(misuControllerProvider);
@@ -160,6 +161,9 @@ void main() {
         async.elapse(MisuController.visitDuration - _justBefore);
         expect(_visit(waiting), _visitOf(MisuLine.greet, MisuSide.right));
         async.elapse(_justBefore);
+        expect(_visit(waiting), isNull);
+        expect(_hints(waiting), isEmpty);
+        async.elapse(MisuController.snowballBeat);
         expect(
           _visit(waiting),
           _visitOf(MisuLine.snowHint, MisuSide.right, long: true),

@@ -56,7 +56,8 @@ flutter_test · fake_async · NSIS (Windows installer) · GitHub Actions
 | Change how album covers load, ship or are kept | lib/data/covers/ + lib/ui/kit/cover_picture.dart + lib/state/covers.dart + tool/catalog/bundle_covers.dart + docs/decisions/2026-10-07-bundled-covers.md |
 | Change the updater              | lib/services/updater/ (protocol) + lib/state/updater_controller.dart (schedule and states) |
 | Change the Windows installer    | installer/windows/swiftie-quiz.nsi + test/installer/nsis_script_test.dart + docs/decisions/2026-10-06-windows-update-exit.md |
-| Change the seasonal effects or add a season | lib/domain/engine/season.dart + lib/domain/engine/snow/ + lib/state/season_controller.dart + lib/ui/seasonal/ + docs/decisions/2026-12-23-seasonal-effects.md |
+| Change the seasonal effects or add a season | lib/domain/engine/season.dart + lib/domain/engine/snow/ + lib/state/season_controller.dart + lib/state/season_invite_controller.dart + lib/ui/seasonal/ + lib/ui/overlays/season_invite.dart + docs/decisions/2026-12-23-seasonal-effects.md + docs/decisions/2026-12-24-snow-refinements.md |
+| Change how snowballs and built snowmen behave | lib/domain/engine/snow/snowball.dart + lib/domain/engine/snow/snow_yard.dart + lib/ui/seasonal/snowman_picture.dart + lib/ui/seasonal/snow_scene.dart |
 | Make a new edge carry snow      | wrap the widget in SnowLedge from lib/ui/seasonal/snow_ledge.dart |
 | Change CI or the release flow   | .github/workflows/ + tool/release/ + docs/decisions/2026-10-04-ci-hardening.md + docs/decisions/2026-10-05-release-streamlining.md; required check is the `CI OK` job name |
 

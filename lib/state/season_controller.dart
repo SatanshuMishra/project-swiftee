@@ -7,23 +7,23 @@ import 'package:swiftie_quiz/state/game_controller.dart';
 import 'package:swiftie_quiz/state/persistence_controller.dart';
 import 'package:swiftie_quiz/state/providers.dart';
 
+final calendarSeasonProvider =
+    NotifierProvider<CalendarSeasonController, Season?>(
+      CalendarSeasonController.new,
+    );
+
 final seasonProvider = NotifierProvider<SeasonController, Season?>(
   SeasonController.new,
 );
 
-class SeasonController extends Notifier<Season?> {
+class CalendarSeasonController extends Notifier<Season?> {
   Timer? _midnight;
 
   @override
   Season? build() {
     ref.onDispose(_stopTimer);
-    final enabled = ref.watch(
-      gameControllerProvider.select(
-        (game) => game.progress.settings.seasonalEffects,
-      ),
-    );
     final status = ref.watch(persistenceControllerProvider);
-    if (!enabled || !_saveRead(status)) {
+    if (!_saveRead(status)) {
       return null;
     }
     ref.listen(attentionProvider.select((attention) => attention.focused), (
@@ -60,5 +60,17 @@ class SeasonController extends Notifier<Season?> {
   void _stopTimer() {
     _midnight?.cancel();
     _midnight = null;
+  }
+}
+
+class SeasonController extends Notifier<Season?> {
+  @override
+  Season? build() {
+    final enabled = ref.watch(
+      gameControllerProvider.select(
+        (game) => game.progress.settings.seasonalEffects,
+      ),
+    );
+    return enabled ? ref.watch(calendarSeasonProvider) : null;
   }
 }

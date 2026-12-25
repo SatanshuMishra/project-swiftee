@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swiftie_quiz/state/game_controller.dart';
@@ -262,6 +263,25 @@ void main() {
       expect(message(), isNull);
       expect(screenTaps, 0);
 
+      await tester.pump(ToastMotion.fade);
+      expect(find.text(welcomeBack), findsNothing);
+    });
+
+    testWidgets('the card is reached and dismissed from the keyboard', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      show(welcomeBack);
+      await tester.pump();
+      await tester.pump(AppMotion.toastSlide);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(message(), isNull);
+      expect(screenTaps, 0);
       await tester.pump(ToastMotion.fade);
       expect(find.text(welcomeBack), findsNothing);
     });

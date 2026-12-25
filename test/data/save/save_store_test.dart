@@ -37,7 +37,7 @@ const String tauriDefaultSaveJson = '''
 
 const String defaultSaveJson = '''
 {
-  "version": 7,
+  "version": 8,
   "achievements": {},
   "stats": {
     "totalCorrect": 0,
@@ -56,8 +56,9 @@ const String defaultSaveJson = '''
     "nickname": null,
     "togetherLink": null,
     "saveCovers": false,
-    "seasonalEffects": true,
-    "seasonalHints": []
+    "seasonalEffects": false,
+    "seasonalHints": [],
+    "seasonalAnswers": []
   },
   "updater": {
     "autoCheckEnabled": true,
@@ -148,7 +149,7 @@ void main() {
         expect(p.basename(backups.single.path), fixedBackupName);
         expect(await File(backups.single.path).readAsString(), original);
 
-        expect(await readJson(file), containsPair('version', 7));
+        expect(await readJson(file), containsPair('version', 8));
         expect(
           await store.load(),
           LoadLoaded(progress: progressWithTotalCorrect(7)),
@@ -214,7 +215,7 @@ void main() {
 
       test('throws the newer-version error when the save is newer', () async {
         final file = await writeSaveJson({
-          'version': 8,
+          'version': 9,
           'achievements': <String, Object?>{},
           'stats': {
             'totalCorrect': 0,
@@ -236,16 +237,16 @@ void main() {
           storeFor('save.json').load(),
           throwsA(
             isA<FutureSaveVersionError>()
-                .having((error) => error.version, 'version', 8)
+                .having((error) => error.version, 'version', 9)
                 .having(
                   (error) => error.message,
                   'message',
-                  'Save file is from a newer version (v8) than this app '
+                  'Save file is from a newer version (v9) than this app '
                       'supports',
                 ),
           ),
         );
-        expect(await readJson(file), containsPair('version', 8));
+        expect(await readJson(file), containsPair('version', 9));
         expect(await backupTimestamps(), isEmpty);
       });
 
@@ -311,7 +312,7 @@ void main() {
         );
       });
 
-      test('writes the pretty-printed version 7 save shape', () async {
+      test('writes the pretty-printed version 8 save shape', () async {
         await storeFor('save.json').save(defaultProgress);
 
         expect(await fileIn('save.json').readAsString(), defaultSaveJson);

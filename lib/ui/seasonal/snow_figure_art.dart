@@ -37,21 +37,45 @@ final class SnowArtColors {
 
 @immutable
 final class SnowFigureArt {
-  const SnowFigureArt({
+  SnowFigureArt({
     required this.base,
     required this.middle,
-    required this.head,
-    required this.fit,
+    required List<String> pieces,
     required this.hat,
-  });
+  }) : pieces = List.unmodifiable(pieces);
 
   final String base;
   final String middle;
-  final String head;
-  final String fit;
+  final List<String> pieces;
   final String hat;
+}
 
-  List<String> get built => [base, middle, head, fit];
+@immutable
+final class SnowmanArt {
+  const SnowmanArt({
+    required this.eyes,
+    required this.nose,
+    required this.smile,
+    required this.arms,
+    required this.buttons,
+    required this.scarf,
+    required this.item,
+    required this.hat,
+    required this.cardigan,
+  });
+
+  final String eyes;
+  final String nose;
+  final String smile;
+  final String arms;
+  final String buttons;
+  final String scarf;
+  final String item;
+  final String hat;
+  final bool cardigan;
+
+  List<String> get pieces =>
+      List.unmodifiable([eyes, nose, smile, arms, buttons, scarf, item, hat]);
 }
 
 final class _EraOutfit {
@@ -241,54 +265,57 @@ _EraOutfit _outfitOf(String eraKey) =>
     _outfits[eraKey] ??
     (throw ArgumentError.value(eraKey, 'eraKey', 'is no curated era'));
 
-String _ball(String id, double cx, double cy, double r, SnowArtColors colors) =>
-    '<defs><clipPath id="$id"><circle cx="${_n(cx)}" cy="${_n(cy)}" '
-    'r="${_n(r)}"/></clipPath></defs>'
-    '<circle cx="${_n(cx)}" cy="${_n(cy)}" r="${_n(r)}" '
-    'fill="${colors.shade}"/>'
-    '<circle cx="${_n(cx - r * 0.2)}" cy="${_n(cy - r * 0.2)}" '
-    'r="${_n(r * 0.98)}" fill="${colors.cap}" clip-path="url(#$id)"/>'
-    '<circle cx="${_n(cx)}" cy="${_n(cy)}" r="${_n(r)}" fill="none" '
-    'stroke="${colors.edge}" stroke-width="1"/>';
-
-const String snowmanViewBox = '0 0 122 192';
 const String snowMisuViewBox = '-8 0 104 128';
+
+const double snowmanPieceLeft = -3.2;
+const double snowmanPieceTop = -3.2;
+const double snowmanPieceWidth = 6.4;
+const double snowmanPieceHeight = 6.8;
+const double snowmanArtUnit = 20.5;
+const double snowmanBelowCentre = 41 / snowmanArtUnit;
+const double snowmanBelowRadius = 28 / snowmanArtUnit;
+
+final String _snowmanPieceViewBox = [
+  60 + snowmanPieceLeft * snowmanArtUnit,
+  58 + snowmanPieceTop * snowmanArtUnit,
+  snowmanPieceWidth * snowmanArtUnit,
+  snowmanPieceHeight * snowmanArtUnit,
+].map(_n).join(' ');
 
 String _picture(String viewBox, String body) =>
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox">$body</svg>';
 
-SnowFigureArt snowmanArt(String eraKey, SnowArtColors colors) {
+String _snowmanPiece(String body) =>
+    body.isEmpty ? '' : _picture(_snowmanPieceViewBox, body);
+
+SnowmanArt snowmanPieces(String eraKey, SnowArtColors colors) {
   final era = _outfitOf(eraKey);
-  final eyes =
-      era.face ??
-      '<circle cx="52" cy="54" r="2.7" fill="$_coal"/>'
-          '<circle cx="68" cy="54" r="2.7" fill="$_coal"/>';
   final scarf = era.scarf;
-  final dressed = era.cardigan || scarf == null
-      ? _cardigan
-      : _scarf(scarf[0], scarf[1]);
-  final buttons = era.cardigan
-      ? ''
-      : '<circle cx="60" cy="98" r="3" fill="${_bracelet[3]}"/>'
-            '<circle cx="60" cy="109" r="3" fill="${_bracelet[2]}"/>';
-  return SnowFigureArt(
-    base: _picture(snowmanViewBox, _ball('b1', 60, 152, 39, colors)),
-    middle: _picture(
-      snowmanViewBox,
-      '<path d="M35 96 L15 78 M22 84 L13 86 M86 94 L107 80 M100 85 L108 88" '
-      'stroke="$_twig" stroke-width="3" stroke-linecap="round" fill="none"/>'
-      '${_ball('b2', 60, 99, 28, colors)}$buttons',
+  final cardigan = era.cardigan || scarf == null;
+  return SnowmanArt(
+    eyes: _snowmanPiece(
+      era.face ??
+          '<circle cx="52" cy="54" r="2.7" fill="$_coal"/>'
+              '<circle cx="68" cy="54" r="2.7" fill="$_coal"/>',
     ),
-    head: _picture(
-      snowmanViewBox,
-      '${_ball('b3', 60, 58, 20.5, colors)}$eyes'
-      '<path d="M59 58 L74 61.5 L59 63.6Z" fill="#E97F6A"/>'
+    nose: _snowmanPiece('<path d="M59 58 L74 61.5 L59 63.6Z" fill="#E97F6A"/>'),
+    smile: _snowmanPiece(
       '<path d="M52 67.4 Q59 72.4 67 68" stroke="$_coal" '
       'stroke-width="1.9" stroke-linecap="round" stroke-dasharray="0.1 3.6" '
       'fill="none"/>',
     ),
-    fit: _picture(snowmanViewBox, '$dressed${era.hand ?? ''}'),
-    hat: _picture(snowmanViewBox, era.hat ?? ''),
+    arms: _snowmanPiece(
+      '<path d="M35 96 L15 78 M22 84 L13 86 M86 94 L107 80 M100 85 L108 88" '
+      'stroke="$_twig" stroke-width="3" stroke-linecap="round" fill="none"/>',
+    ),
+    buttons: _snowmanPiece(
+      '<circle cx="60" cy="98" r="3" fill="${_bracelet[3]}"/>'
+      '<circle cx="60" cy="109" r="3" fill="${_bracelet[2]}"/>',
+    ),
+    scarf: _snowmanPiece(cardigan ? _cardigan : _scarf(scarf[0], scarf[1])),
+    item: _snowmanPiece(era.hand ?? ''),
+    hat: _snowmanPiece(era.hat ?? ''),
+    cardigan: cardigan,
   );
 }
 
@@ -302,8 +329,8 @@ SnowFigureArt snowMisuArt(String eraKey, SnowArtColors colors) {
       snowMisuViewBox,
       '<defs><clipPath id="loaf"><path d="$loaf"/></clipPath></defs>'
       '<path d="$loaf" fill="${colors.shade}" stroke="${colors.edge}"/>'
-      '<path d="M-2 66 H74 C76 92 77 108 66 119 H-6Z" fill="${colors.cap}" '
-      'clip-path="url(#loaf)"/>'
+      '<path d="M-2 66 H70.4 C71.6 90 74 107 63 119 H-6Z" '
+      'fill="${colors.cap}" clip-path="url(#loaf)"/>'
       '<path d="M22 110 Q30 104 38 110 M50 110 Q58 104 66 110" '
       'stroke="${colors.shade}" stroke-width="2.4" stroke-linecap="round" '
       'fill="none"/>',
@@ -311,30 +338,41 @@ SnowFigureArt snowMisuArt(String eraKey, SnowArtColors colors) {
     middle: _picture(
       snowMisuViewBox,
       '<path d="M11 9 C20 16 31 19 43.5 19 C56 19 67 16 76 9 C78 34 80 56 '
-      '83 78 H4 C7 56 9 34 11 9Z" fill="${colors.shade}" '
-      'stroke="${colors.edge}" stroke-linejoin="round"/>'
+      '83 78 H4 C7 56 9 34 11 9Z" fill="${colors.shade}"/>'
+      '<path d="M4 78 C7 56 9 34 11 9 C20 16 31 19 43.5 19 C56 19 67 16 76 9 '
+      'C78 34 80 56 83 78" fill="none" stroke="${colors.edge}" '
+      'stroke-linejoin="round"/>'
       '<path d="M11 9 C20 16 31 19 43.5 19 C52 19 60 17.6 66.6 14.6 '
-      'C68.6 38 70 58 71 78 H4 C7 56 9 34 11 9Z" fill="${colors.cap}"/>',
+      'C68.6 38 70 58 71 78 L71.05 79 H4 V78 C7 56 9 34 11 9Z" '
+      'fill="${colors.cap}"/>',
     ),
-    head: _picture(
-      snowMisuViewBox,
-      '<g stroke="$_twig" stroke-width="2" stroke-linecap="round">'
-      '<path d="M70 36 L88 30 M70 41 L90 41 M70 46 L88 52 M18 36 L0 30 '
-      'M18 41 L-2 41 M18 46 L0 52"/></g>'
-      '<circle cx="31" cy="37" r="4.2" fill="#6FA8DC" stroke="#000000" '
-      'stroke-opacity="0.18"/>'
-      '<circle cx="56" cy="37" r="4.2" fill="#6FA8DC" stroke="#000000" '
-      'stroke-opacity="0.18"/>'
-      '<ellipse cx="43.5" cy="42" rx="8" ry="5.6" fill="$_coal"/>'
-      '<circle cx="39.5" cy="47.6" r="3.5" stroke="$_coal" stroke-width="2" '
-      'fill="none"/>'
-      '<circle cx="47.5" cy="47.6" r="3.5" stroke="$_coal" stroke-width="2" '
-      'fill="none"/>',
-    ),
-    fit: _picture(
-      snowMisuViewBox,
-      _scarf(colorsOfScarf[0], colorsOfScarf[1], y: 66, cx: 43.5, half: 35),
-    ),
+    pieces: [
+      _picture(
+        snowMisuViewBox,
+        '<g stroke="$_twig" stroke-width="2" stroke-linecap="round">'
+        '<path d="M70 36 L88 30 M70 41 L90 41 M70 46 L88 52 M18 36 L0 30 '
+        'M18 41 L-2 41 M18 46 L0 52"/></g>',
+      ),
+      _picture(
+        snowMisuViewBox,
+        '<circle cx="31" cy="37" r="4.2" fill="#6FA8DC" stroke="#000000" '
+        'stroke-opacity="0.18"/>'
+        '<circle cx="56" cy="37" r="4.2" fill="#6FA8DC" stroke="#000000" '
+        'stroke-opacity="0.18"/>',
+      ),
+      _picture(
+        snowMisuViewBox,
+        '<ellipse cx="43.5" cy="42" rx="8" ry="5.6" fill="$_coal"/>'
+        '<circle cx="39.5" cy="47.6" r="3.5" stroke="$_coal" '
+        'stroke-width="2" fill="none"/>'
+        '<circle cx="47.5" cy="47.6" r="3.5" stroke="$_coal" '
+        'stroke-width="2" fill="none"/>',
+      ),
+      _picture(
+        snowMisuViewBox,
+        _scarf(colorsOfScarf[0], colorsOfScarf[1], y: 66, cx: 43.5, half: 35),
+      ),
+    ],
     hat: _picture(snowMisuViewBox, ''),
   );
 }

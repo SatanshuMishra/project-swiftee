@@ -109,6 +109,7 @@ class ToastCard extends StatelessWidget {
     vertical: 12,
   );
   static const double radius = 14;
+  static const double edge = 1;
   static const double gap = 12;
   static const Offset shadowOffset = Offset(0, 12);
   static const double shadowBlur = 32;
@@ -130,12 +131,39 @@ class ToastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final card = Container(
+    final words = Row(
+      spacing: gap,
+      children: [
+        ?leading,
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (kicker case final kicker?)
+                Text(kicker, style: kickerStyle.copyWith(color: tokens.coralT)),
+              Text(title, style: titleStyle.copyWith(color: tokens.fg)),
+              if (sub case final sub?)
+                Text(
+                  sub,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: subStyle.copyWith(color: tokens.mut),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: ToastCloseButton.size),
+      ],
+    );
+    final close = ToastCloseButton(onPressed: onDismiss);
+    Widget panel(Widget child) => Container(
       padding: padding,
       decoration: BoxDecoration(
         color: tokens.panel,
         borderRadius: const BorderRadius.all(Radius.circular(radius)),
-        border: Border.all(color: tokens.line2),
+        border: Border.all(color: tokens.line2, width: edge),
         boxShadow: [
           CssBoxShadow(
             color: tokens.shadow,
@@ -144,45 +172,7 @@ class ToastCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Row(
-            spacing: gap,
-            children: [
-              ?leading,
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (kicker case final kicker?)
-                      Text(
-                        kicker,
-                        style: kickerStyle.copyWith(color: tokens.coralT),
-                      ),
-                    Text(title, style: titleStyle.copyWith(color: tokens.fg)),
-                    if (sub case final sub?)
-                      Text(
-                        sub,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: subStyle.copyWith(color: tokens.mut),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: ToastCloseButton.size),
-            ],
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: ToastCloseButton(onPressed: onDismiss),
-          ),
-        ],
-      ),
+      child: child,
     );
     final tap = onTap;
     return Material(
@@ -191,14 +181,31 @@ class ToastCard extends StatelessWidget {
         container: true,
         role: SemanticsRole.status,
         child: tap == null
-            ? card
-            : MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: tap,
-                  child: card,
+            ? panel(
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    words,
+                    Positioned(top: 0, right: 0, child: close),
+                  ],
                 ),
+              )
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Pressable(
+                    onPressed: tap,
+                    focusRadius: const BorderRadius.all(
+                      Radius.circular(radius),
+                    ),
+                    builder: (context, state) => panel(words),
+                  ),
+                  Positioned(
+                    top: padding.top + edge,
+                    right: padding.right + edge,
+                    child: close,
+                  ),
+                ],
               ),
       ),
     );

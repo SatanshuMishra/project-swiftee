@@ -138,13 +138,13 @@ List<Rect> _boxesOf(RenderObject root, RenderBox origin, _BoxesIn boxesIn) {
 final class PointerTrail {
   PointerTrail();
 
-  static const Duration span = Duration(milliseconds: 80);
+  static const Duration span = Duration(milliseconds: 140);
 
   final List<(Duration, Offset)> _samples = [];
 
   void add(Duration time, Offset at) {
     _samples.add((time, at));
-    while (_samples.length > 2 && time - _samples.first.$1 > span) {
+    while (_samples.isNotEmpty && time - _samples.first.$1 > span) {
       _samples.removeAt(0);
     }
   }
@@ -155,18 +155,25 @@ final class PointerTrail {
     if (_samples.length < 2) {
       return Offset.zero;
     }
+    final (firstTime, first) = _samples.first;
     final (lastTime, last) = _samples.last;
-    var first = _samples.first;
-    for (final sample in _samples) {
-      if (lastTime - sample.$1 <= span) {
-        first = sample;
-        break;
-      }
-    }
-    final seconds = (lastTime - first.$1).inMicroseconds / 1e6;
+    final seconds = (lastTime - firstTime).inMicroseconds / 1e6;
     if (seconds <= 0) {
       return Offset.zero;
     }
-    return (last - first.$2) / seconds;
+    return (last - first) / seconds;
+  }
+
+  double peak() {
+    var fastest = 0.0;
+    for (var i = 1; i < _samples.length; i++) {
+      final (beforeTime, before) = _samples[i - 1];
+      final (time, at) = _samples[i];
+      final seconds = (time - beforeTime).inMicroseconds / 1e6;
+      if (seconds > 0) {
+        fastest = max(fastest, (at - before).distance / seconds);
+      }
+    }
+    return fastest;
   }
 }
