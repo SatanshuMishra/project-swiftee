@@ -1,7 +1,7 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T07:47:26.645Z
-Next ids: c1 D5 R4 S1
+Updated: 2026-12-25T07:49:16.167Z
+Next ids: c1 D5 R5 S1
 
 ## Goal
 
@@ -29,6 +29,7 @@ The owner checks processor use on their Mac (check 5.19), marks draft pull reque
 - R1 The Claude app's snow was never watched in motion; the design rests on public pictures, and question Q3 asks the owner to name any difference.
 - R2 The prototype's sources sit in the session scratchpad, which a reboot can clear; the artifact page holds a copy of every file.
 - R3 receipts doctor calls receipts.config.json stale (written by 0.9.3, running 0.9.5, and it no longer detects the test runner behind flutter test); refreshing it rewrites a tracked file, so it waits for the owner's word.
+- R4 Whether an installed 0.6.0 can still open a save that this branch has moved to version 8 is unchecked; the owner was told not to open this branch's build against the real save before a release.
 
 ## Settled, do not reopen
 
