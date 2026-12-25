@@ -294,8 +294,8 @@
       "recheck": "read lib/data/catalog/deezer_client.dart, lib/data/lyrics/lrclib_client.dart and lib/services/updater/update_config.dart"
     },
     "windows build without a Windows host": {
-      "value": "a release's Windows app with the Dart part assembled in the test machine by the pinned Flutter SDK",
-      "confirmed": false,
+      "value": "the Windows app that CI builds for the pull request, copied to the owner's real Windows PC over Tailscale (ssh winpc) and run there as a temporary copy with APPDATA redirected, with no mouse movement and everything removed afterwards",
+      "confirmed": true,
       "recheck": "run flutter assemble for windows-x64 in a VMLab Windows machine and open the app"
     }
   },
