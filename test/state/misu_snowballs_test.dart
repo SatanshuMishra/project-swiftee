@@ -161,6 +161,9 @@ void main() {
         async.elapse(MisuController.visitDuration - _justBefore);
         expect(_visit(waiting), _visitOf(MisuLine.greet, MisuSide.right));
         async.elapse(_justBefore);
+        expect(_visit(waiting), isNull);
+        expect(_hints(waiting), isEmpty);
+        async.elapse(MisuController.snowballBeat);
         expect(
           _visit(waiting),
           _visitOf(MisuLine.snowHint, MisuSide.right, long: true),

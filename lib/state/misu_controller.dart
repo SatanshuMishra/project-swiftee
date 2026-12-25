@@ -15,7 +15,7 @@ const Object _unchanged = Object();
 
 enum MisuSide { left, right }
 
-enum _SnowStep { reply, throwBack, resume }
+enum _SnowStep { reply, throwBack, resume, hint }
 
 final class MisuVisit {
   const MisuVisit({required this.text, required this.side, required this.long});
@@ -120,7 +120,7 @@ class MisuController extends Notifier<MisuState> {
       ..listen(gameControllerProvider.select(_snowWatch), (_, _) => _review());
     listenSelf((previous, next) {
       if (previous?.visit != next.visit || previous?.greeted != next.greeted) {
-        _review();
+        _review(afterVisit: previous?.visit != null && next.visit == null);
       }
     });
     return const MisuState();
@@ -271,7 +271,7 @@ class MisuController extends Notifier<MisuState> {
 
   bool get _replyDue => _throwFrom != null && (state.visit == null || _held);
 
-  void _review() {
+  void _review({bool afterVisit = false}) {
     final game = ref.read(gameControllerProvider);
     final settings = game.progress.settings;
     if (!settings.seasonalEffects ||
@@ -296,13 +296,19 @@ class MisuController extends Notifier<MisuState> {
       );
       return;
     }
-    _cancelSnowTimer();
-    if (_hintDue &&
+    final hintFits =
+        _hintDue &&
         state.visit == null &&
         state.greeted &&
         game.phase == GamePhase.menu &&
         !_covered &&
-        !_inTogetherGame) {
+        !_inTogetherGame;
+    if (hintFits && (afterVisit || _snowTimerFor == _SnowStep.hint)) {
+      _planSnowStep(_SnowStep.hint);
+      return;
+    }
+    _cancelSnowTimer();
+    if (hintFits) {
       _hintDue = false;
       if (!_hinted) {
         _showSnow(_line(MisuLine.snowHint), MisuSide.right, long: true);
@@ -325,7 +331,11 @@ class MisuController extends Notifier<MisuState> {
     _snowTimer = Timer(snowballBeat, () {
       _snowTimer = null;
       _snowTimerFor = null;
-      _takeSnowStep();
+      if (next == _SnowStep.hint) {
+        _review();
+      } else {
+        _takeSnowStep();
+      }
     });
   }
 
