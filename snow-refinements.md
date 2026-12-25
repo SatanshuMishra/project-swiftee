@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T07:46:38.916Z
+Updated: 2026-12-25T07:47:26.645Z
 Next ids: c1 D5 R4 S1
 
 ## Goal
@@ -42,3 +42,4 @@ The owner checks processor use on their Mac (check 5.19), marks draft pull reque
 - interphase files: docs/specs/snow-refinements.decisions.md (answers), docs/specs/snow-refinements.record.json (seams, criteria, Steps), docs/specs/snow-refinements.guard.json (tree snapshot)
 - Decision note on the branch: docs/decisions/2026-12-24-snow-refinements.md holds the reasons behind the snow refinements and the hand fixes, and what was left out
 - Retest material: /private/tmp/claude-501/s/917142365395/scratchpad/retest holds the real-input helper, its scripts and the pull request's fields file
+- Windows check material: /private/tmp/claude-501/s/917142365395/scratchpad/winpc holds the driver that posts input to the app's window, the scenario files and every frame and log pulled from the PC under out/
