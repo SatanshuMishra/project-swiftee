@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T08:12:49.483Z
+Updated: 2026-12-25T08:13:26.613Z
 Next ids: c1 D5 R5 S1
 
 ## Goal
@@ -15,7 +15,7 @@ Grounding is done and the causes are known: settled snow is redrawn only four ti
 
 ## Next step
 
-Watch the release workflow started by the tag v0.7.0 until it publishes 0.7.0, check the published release, then close this thread.
+When the background watch of release run 51753285652 ends, check that 0.7.0 is published as the latest release with its installers and latest.json, report to the owner, then close this thread.
 
 ## Decisions in force
 
@@ -44,5 +44,5 @@ Watch the release workflow started by the tag v0.7.0 until it publishes 0.7.0, c
 - interphase files: docs/specs/snow-refinements.decisions.md (answers), docs/specs/snow-refinements.record.json (seams, criteria, Steps), docs/specs/snow-refinements.guard.json (tree snapshot)
 - Decision note on the branch: docs/decisions/2026-12-24-snow-refinements.md holds the reasons behind the snow refinements and the hand fixes, and what was left out
 - Retest material: /private/tmp/claude-501/s/917142365395/scratchpad/retest holds the real-input helper, its scripts and the pull request's fields file
-- Release material: the worktree /private/tmp/claude-501/s/917142365395/scratchpad/v070 holds branch release/v0.7.0, and /private/tmp/claude-501/s/917142365395/scratchpad/v070-pr-fields.json the release pull request's fields
+- Release material: /private/tmp/claude-501/s/917142365395/scratchpad/v070-pr-fields.json holds the release pull request's fields, and https://github.com/SatanshuMishra/project-swiftee/actions/runs/51753285652 is the release run the tag started
 - Windows check material: /private/tmp/claude-501/s/917142365395/scratchpad/winpc holds the driver that posts input to the app's window, the scenario files and every frame and log pulled from the PC under out/
