@@ -4,6 +4,22 @@ All notable changes to Swiftie Quiz are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-25
+
+### Added
+- Build your own snowmen. Press and hold on an empty spot to roll a snowball, through the snow on the ground or out of the flakes falling past, then let go to set it down. One ball on another makes a snowman with a face and twig arms, and a third dresses it for tonight's era. Up to five can stand at once.
+- An invitation to winter. The first time you open the app after this update, a card in the corner of the menu offers to turn on the snow. It stays until you click it or close it.
+
+### Changed
+- The snow now waits to be asked. After this update it is off until you click the invitation or turn on Seasonal effects in Settings. If you had already turned it off, you are not asked again.
+- Settled snow grows and fills back in smoothly rather than in jumps. Snow you sweep off a shelf stays swept until more lands on it, and sweeping along the bottom of the window pushes a low drift ahead of your cursor where a spike used to shoot up.
+- Falling snow no longer swirls around your cursor. Only snow that has settled moves when you brush it.
+- Snowballs grow to snowman size the longer you hold, and a quick flick is enough to throw one. Misu throws his back to a different spot each time.
+- No snowman stands in the snow when the app opens; the ones you see are the ones you built. The snow Misu rises out of the drift whole and then gets his whiskers, face and scarf one piece at a time, and a snowball dropped on him hits him.
+
+### Fixed
+- On macOS, the snow kept moving with Reduce Motion switched on. It now shows as a still picture, and the app's other animations stop too.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
