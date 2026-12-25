@@ -1048,27 +1048,32 @@ class _BuiltLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: scene.yardChanged,
-    builder: (context, _) => Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final pile in scene.yard.piles)
-          () {
-            final size = SnowmanPicture.sizeOf(pile, scale);
-            return Positioned(
-              key: ValueKey(pile.id),
-              left: pile.x - size.width / 2,
-              top: scene.restLineAt(pile.x) - size.height,
-              width: size.width,
-              height: size.height,
-              child: SnowmanPicture(
-                pile: pile,
-                eraKey: eraKey,
-                scale: scale,
-                strength: strength,
-              ),
-            );
-          }(),
-      ],
-    ),
+    builder: (context, _) => scene.yard.piles.isEmpty
+        ? const SizedBox.shrink()
+        : ClipPath(
+            clipper: ClearOfWordsClipper(scene),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (final pile in scene.yard.piles)
+                  () {
+                    final size = SnowmanPicture.sizeOf(pile, scale);
+                    return Positioned(
+                      key: ValueKey(pile.id),
+                      left: pile.x - size.width / 2,
+                      top: scene.restLineAt(pile.x) - size.height,
+                      width: size.width,
+                      height: size.height,
+                      child: SnowmanPicture(
+                        pile: pile,
+                        eraKey: eraKey,
+                        scale: scale,
+                        strength: strength,
+                      ),
+                    );
+                  }(),
+              ],
+            ),
+          ),
   );
 }
