@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T07:06:48.699Z
+Updated: 2026-12-25T07:07:32.201Z
 Next ids: c1 D5 R4 S1
 
 ## Goal
@@ -22,7 +22,7 @@ If the owner answers Run Windows check, read pull request 94's CI once, take its
 - D1 hand-off: build the approved snow refinements plan as one feature pull request: Hand the package to the pipeline drive now. The run builds the nine Steps on the FEATURE branch feat/snow-refinements, reviews them, fixes confirmed blockers and opens one pull request; only the owner merges. After the build both editions are run on a Mac copy and on the owner's Windows PC and compared with the prototype before the pull request is called ready.
 - D2 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
 - D3 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
-- D4 finish by hand: stop the drive after the first real-app test and open the pull request directly: Stopped the drive with pipeline drive stop at about 06:30Z on 2026-12-25 and finish by hand. Three failures are fixed in a separate worktree (the lost Misu hint, the doubled focus ring on a clickable toast card, words unreadable over built snowmen); the fourth (macOS Reduce Motion) is a gap in Flutter's macOS engine that 0.6.0 has too and goes in the pull request as a note. The pull request says what the hand route skipped, and lists the processor limit of check 5.19 as the owner's check.
+- D4 finish by hand: stop the drive after the first real-app test and open the pull request directly: Stopped the drive with pipeline drive stop at about 06:30Z on 2026-12-25 and finish by hand. The failures that test found are fixed by hand on the branch. The pull request says what the hand route skipped, and lists the processor limit of check 5.19 as the owner's check.
 
 ## Open risks
 
@@ -40,3 +40,5 @@ If the owner answers Run Windows check, read pull request 94's CI once, take its
 - Prototype: https://claude.ai/artifact/1UpD6Pb679vmNkfZsRHMn2 (artifact slug 03e22cd0-cc04-412b-97b3-52c452b48243), its sources in /private/tmp/claude-501/s/917142365395/scratchpad/snow2 and its check script /private/tmp/claude-501/s/917142365395/scratchpad/snowcheck/run.cjs
 - Interview round: the message that gave the owner the prototype link holds intent lines I1 to I4 and questions Q1 to Q16, each with its recommended answer
 - interphase files: docs/specs/snow-refinements.decisions.md (answers), docs/specs/snow-refinements.record.json (seams, criteria, Steps), docs/specs/snow-refinements.guard.json (tree snapshot)
+- Decision note on the branch: docs/decisions/2026-12-24-snow-refinements.md holds the reasons behind the snow refinements and the hand fixes, and what was left out
+- Retest material: /private/tmp/claude-501/s/917142365395/scratchpad/retest holds the real-input helper, its scripts and the pull request's fields file
