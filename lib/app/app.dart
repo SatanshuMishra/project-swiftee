@@ -13,6 +13,7 @@ import 'package:swiftie_quiz/state/catalog_controller.dart';
 import 'package:swiftie_quiz/state/covers.dart';
 import 'package:swiftie_quiz/state/game_controller.dart';
 import 'package:swiftie_quiz/state/persistence_controller.dart';
+import 'package:swiftie_quiz/state/system_motion_controller.dart';
 import 'package:swiftie_quiz/state/updater_controller.dart';
 import 'package:swiftie_quiz/ui/chrome/title_bar.dart';
 import 'package:swiftie_quiz/ui/misu/misu_host.dart';
@@ -166,6 +167,7 @@ class _SwiftieQuizAppState extends ConsumerState<SwiftieQuizApp> {
   @override
   Widget build(BuildContext context) {
     final failures = ref.watch(renderFailuresProvider);
+    final stillAsked = ref.watch(systemReducedMotionProvider);
     ref.watch(coverCleanupProvider);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -177,24 +179,29 @@ class _SwiftieQuizAppState extends ConsumerState<SwiftieQuizApp> {
         persistenceControllerProvider,
       )) {
         PersistenceStatus.loaded || PersistenceStatus.failed =>
-          AppMotion.duration(context, AppMotion.themeFade),
+          stillAsked
+              ? Duration.zero
+              : AppMotion.duration(context, AppMotion.themeFade),
         PersistenceStatus.idle || PersistenceStatus.loading => Duration.zero,
       },
-      builder: (context, navigator) => AttentionListener(
-        child: Material(
-          color: AppTokens.of(context).bg,
-          animationDuration: Duration.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AppTitleBar(),
-              Expanded(
-                child: Semantics(
-                  container: true,
-                  child: navigator ?? const SizedBox.shrink(),
+      builder: (context, navigator) => _SystemMotionScope(
+        stillAsked: stillAsked,
+        child: AttentionListener(
+          child: Material(
+            color: AppTokens.of(context).bg,
+            animationDuration: Duration.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const AppTitleBar(),
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    child: navigator ?? const SizedBox.shrink(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -205,6 +212,22 @@ class _SwiftieQuizAppState extends ConsumerState<SwiftieQuizApp> {
             : ErrorScreen(error: failure, onRestart: failures.restart),
         child: const _GameShell(),
       ),
+    );
+  }
+}
+
+class _SystemMotionScope extends StatelessWidget {
+  const _SystemMotionScope({required this.stillAsked, required this.child});
+
+  final bool stillAsked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: stillAsked ? media.copyWith(disableAnimations: true) : media,
+      child: child,
     );
   }
 }

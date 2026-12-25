@@ -4,6 +4,7 @@ import window_manager
 
 class MainFlutterWindow: NSWindow {
   private var chromeChannel: FlutterMethodChannel?
+  private var motionChannel: FlutterMethodChannel?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -13,6 +14,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     chromeChannel = makeChromeChannel(messenger: flutterViewController.engine.binaryMessenger)
+    motionChannel = makeMotionChannel(messenger: flutterViewController.engine.binaryMessenger)
     titlebarAppearsTransparent = true
 
     super.awakeFromNib()
@@ -37,6 +39,28 @@ class MainFlutterWindow: NSWindow {
         alpha: CGFloat((background >> 24) & 0xFF) / 255
       )
       result(nil)
+    }
+    return channel
+  }
+
+  private func makeMotionChannel(messenger: FlutterBinaryMessenger) -> FlutterMethodChannel {
+    let channel = FlutterMethodChannel(name: "swiftie_quiz/system_motion", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "reduced" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak channel] _ in
+      channel?.invokeMethod(
+        "changed",
+        arguments: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      )
     }
     return channel
   }
