@@ -1,7 +1,7 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T00:51:32.449Z
-Next ids: c1 D3 R4 S1
+Updated: 2026-12-25T00:51:32.786Z
+Next ids: c1 D4 R4 S1
 
 ## Goal
 
@@ -21,6 +21,7 @@ The drive entered review and runs it next.
 
 - D1 hand-off: build the approved snow refinements plan as one feature pull request: Hand the package to the pipeline drive now. The run builds the nine Steps on the FEATURE branch feat/snow-refinements, reviews them, fixes confirmed blockers and opens one pull request; only the owner merges. After the build both editions are run on a Mac copy and on the owner's Windows PC and compared with the prototype before the pull request is called ready.
 - D2 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
+- D3 lead: validate lead: review: the lead reason stays in the run home for a review-loop failure
 
 ## Open risks
 
