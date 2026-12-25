@@ -1,6 +1,6 @@
 # snow-refinements: Refine the winter snow after 0.6.0: smoother snow, built snowmen, better snowballs and an opt-in toast
 Status: active
-Updated: 2026-12-25T06:28:30.979Z
+Updated: 2026-12-25T06:48:35.481Z
 Next ids: c1 D5 R4 S1
 
 ## Goal
@@ -11,11 +11,11 @@ Make the winter snow look, work and feel the way the owner wants after 0.6.0: se
 
 ## Where things stand
 
-Grounding is done and the causes are known: settled snow is redrawn only four times a second (SnowScene.tellEvery 0.25), a swept gap refills from the piles beside it (_slump, _spill), and the floor plough stacks everything into the 21 pixels ahead with no height limit (SnowBank.brush, _lay). A clickable prototype of the proposed behaviour is built, passes its hidden-browser check and holds the owner's two refinements (a ball dropped on the snow-Misu hits him; his shade runs in one line). The owner answered the interview (yes to all, Windows testing on the real PC over Tailscale) and approved the read-back on 2026-12-24. The interphase package is handed off: 19 checks, 9 Steps in one part, a glossary update and ADR 0003. The build passed review and is on the FEATURE branch feat/snow-refinements; the run home is ~/.mitosis/project-swiftee/snow-refinements/. The drive is stopped and the work finishes by hand (D4). Three faults the real-app test found are fixed on the branch, each with a test that failed before: the Misu hint lost when it fell due during the greeting, the doubled focus ring on a clickable toast card, and words unreadable over built snowmen. The fourth, macOS Reduce Motion never reaching the app, is a gap in Flutter's macOS engine that 0.6.0 shares; it is noted, not fixed.
+Grounding is done and the causes are known: settled snow is redrawn only four times a second (SnowScene.tellEvery 0.25), a swept gap refills from the piles beside it (_slump, _spill), and the floor plough stacks everything into the 21 pixels ahead with no height limit (SnowBank.brush, _lay). A clickable prototype of the proposed behaviour is built, passes its hidden-browser check and holds the owner's two refinements (a ball dropped on the snow-Misu hits him; his shade runs in one line). The owner answered the interview (yes to all, Windows testing on the real PC over Tailscale) and approved the read-back on 2026-12-24. The interphase package is handed off: 19 checks, 9 Steps in one part, a glossary update and ADR 0003. The build passed review and is on the FEATURE branch feat/snow-refinements; the run home is ~/.mitosis/project-swiftee/snow-refinements/. The drive is stopped and the work was finished by hand (D4): draft pull request 94 (https://github.com/SatanshuMishra/project-swiftee/pull/94) is open against main, bound to this session with Auto-fix on, with the run's assumptions as one comment. Three faults the real-app test found are fixed on the branch, each with a test that failed before and a passing retest in a macOS test machine on the Ana Edition (proof pictures in ~/VMLab/evidence/project-swiftee/snow-refinements/proof/): the Misu hint lost when it fell due during the greeting, the doubled focus ring on a clickable toast card, and words unreadable over built snowmen. The fourth, macOS Reduce Motion never reaching the app, is a gap in Flutter's macOS engine that 0.6.0 shares; it is noted, not fixed.
 
 ## Next step
 
-Retest the three fixed paths (the hint after the greeting in the Ana Edition, the focus ring on the invitation, words over a built snowman in the dark theme) in a VMLab macOS machine, then open the FEATURE pull request by hand with the pull-request plugin, listing check 5.19 on the owner's Mac and the Windows run as not done.
+Act on the independent review of the three fixes when it returns (fix only what a run shows wrong). Then run both editions on the owner's Windows PC over Tailscale once pull request 94's CI has built the Windows app, and report; the owner checks processor use on their Mac (check 5.19), marks the draft ready and merges.
 
 Needs: D4.
 
